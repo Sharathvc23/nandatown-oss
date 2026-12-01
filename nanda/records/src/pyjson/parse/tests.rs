@@ -48,6 +48,45 @@ fn integer_digits_stop_at_pythons_limit() {
     );
 }
 
+/// Objects cost more stack per level than arrays. This runs on a default 2 MiB test thread, so
+/// a debug build overflowing at the limit fails here instead of aborting a server worker.
+#[test]
+fn objects_nest_to_max_depth_without_exhausting_the_stack() {
+    let objects = |depth: usize| format!("{}1{}", r#"{"a":"#.repeat(depth), "}".repeat(depth));
+    assert!(parse(&objects(MAX_DEPTH)).is_ok());
+    assert_eq!(
+        parse(&objects(MAX_DEPTH + 1)),
+        Err(Error::TooDeep { limit: MAX_DEPTH })
+    );
+}
+
+/// Python reads any exponent; the leading zeros or digits around it can bring a huge exponent
+/// back into range. These need more than 65535 in the exponent, which `f64::from_str` caps.
+#[test]
+fn huge_exponents_balanced_by_digits_read_like_python() {
+    let cases = [
+        (format!("0.{}1e655360", "0".repeat(655_359)), 1.0),
+        (format!("1{}e-655360", "0".repeat(655_360)), 1.0),
+        (format!("0.{}5e700000", "0".repeat(699_999)), 5.0),
+        (format!("-0.{}25e700000", "0".repeat(699_999)), -2.5),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(parse(&text), Ok(Value::Float(expected)), "{}…", &text[..12]);
+    }
+}
+
+#[test]
+fn exponents_far_out_of_range_saturate_like_python() {
+    assert_eq!(parse("1e99999999999999999999"), Ok(Value::Float(f64::INFINITY)));
+    assert_eq!(parse("-1e99999999999999999999"), Ok(Value::Float(f64::NEG_INFINITY)));
+    assert_eq!(parse("1e-99999999999999999999"), Ok(Value::Float(0.0)));
+    let Ok(Value::Float(negative_zero)) = parse("-1e-99999999999999999999") else {
+        panic!("expected a float");
+    };
+    assert!(negative_zero == 0.0 && negative_zero.is_sign_negative());
+    assert_eq!(parse("0e99999999999999999999"), Ok(Value::Float(0.0)));
+}
+
 #[test]
 fn nesting_stops_at_max_depth() {
     assert!(parse(&nested(MAX_DEPTH)).is_ok());

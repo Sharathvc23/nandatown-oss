@@ -90,6 +90,21 @@ mod tests {
         }
     }
 
+    /// Two shortest digit strings are equally close to each of these; Python picks the one
+    /// ending in an even digit, where rounding up would pick the odd one.
+    #[test]
+    fn breaks_shortest_digit_ties_toward_the_even_digit() {
+        let cases = [
+            (0x3e60_0000_0000_0000, "2.9802322387695312e-08"),
+            (0x4310_0000_0000_0001, "1125899906842624.2"),
+            (1_787_961_997.269_531_2_f64.to_bits(), "1787961997.2695312"),
+            (948_166_504_780_745.2_f64.to_bits(), "948166504780745.2"),
+        ];
+        for (bits, expected) in cases {
+            assert_eq!(float_repr(f64::from_bits(bits)), expected, "{bits:016x}");
+        }
+    }
+
     #[test]
     fn writes_non_finite_values_as_python_json_does() {
         assert_eq!(float_repr(f64::NAN), "NaN");

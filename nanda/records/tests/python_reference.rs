@@ -150,14 +150,14 @@ struct FloatCase {
     repr: String,
 }
 
-#[test]
-fn floats_render_like_python_json_dumps() {
-    let cases: Vec<FloatCase> = lines("floats.jsonl");
+fn float_failures(name: &str, at_least: usize) -> Vec<String> {
+    let cases: Vec<FloatCase> = lines(name);
     assert!(
-        cases.len() > 6000,
-        "the float reference set is unexpectedly small"
+        cases.len() >= at_least,
+        "{name} has {} lines, expected at least {at_least}",
+        cases.len()
     );
-    let failures: Vec<String> = cases
+    cases
         .iter()
         .filter_map(|case| {
             let bits = u64::from_str_radix(&case.bits, 16).expect("bits are hex");
@@ -165,6 +165,17 @@ fn floats_render_like_python_json_dumps() {
             (rendered != case.repr)
                 .then(|| format!("{}: {rendered} != Python {}", case.bits, case.repr))
         })
-        .collect();
-    assert_none_failed("float", &failures);
+        .collect()
+}
+
+#[test]
+fn floats_render_like_python_json_dumps() {
+    assert_none_failed("float", &float_failures("floats.jsonl", 6000));
+}
+
+/// Values whose shortest repr is a tie between two equally close digit strings; Python picks
+/// the one ending in an even digit. Timestamps from `time.time()` hit this.
+#[test]
+fn float_ties_resolve_to_the_even_digit_like_python() {
+    assert_none_failed("float tie", &float_failures("float_ties.jsonl", 500));
 }

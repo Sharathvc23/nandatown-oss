@@ -1,5 +1,5 @@
 {
-  "description": "Python harness behaviour that nanda-records must reproduce. Recorded once, outside this repository; no Python runs in this repository or its CI (docs/NANDA_PORT.md, \"Rust only\").",
+  "description": "Python harness behaviour that nanda-records must reproduce. Recorded outside this repository; no Python runs in this repository or its CI (docs/NANDA_PORT.md, \"Rust only\").",
   "source": {
     "repository": "projnanda/nandatown",
     "commit": "09317903cd7e33ec2a79b88af447b5403c6d2054",
@@ -12,22 +12,27 @@
   "recorded_on": "2026-12-01",
   "files": {
     "canonical.jsonl": {
-      "sha256": "1b6f2d32d1910839dfc23ee35379f1e334ebd3e920d6dccc5a4df5f2979d60f8",
+      "sha256": "176e59d85e697774644762bb1368811858b5da1930f2f3192cfa617099036622",
       "how": "Each line's `input` is passed to json.loads, then to nandatown.records.canonical_json and nandatown.records.fingerprint. A line with `error` names the stage that raised: `decode` (json.loads raised ValueError or RecursionError) or `encode` (fingerprint raised UnicodeEncodeError on an unpaired surrogate).",
-      "inputs": "Hand-picked edge cases: scalars, number forms, escapes, unpaired surrogates, key ordering, duplicate keys, nesting and malformed documents."
+      "inputs": "Hand-picked edge cases: scalars, number forms, escapes, unpaired surrogates, key ordering, duplicate keys, nesting and malformed documents. Lines 125-146 were appended on the same day after code review: duplicate keys replacing values that hold unpaired surrogates, and exponents far outside the binary64 range. Lines 1-124 are unchanged."
     },
     "floats.jsonl": {
       "sha256": "3c6e816e8db3b6b2a75184e50600501ceb68e1712e326fee868e61b704d9d8b7",
       "how": "Each line's `bits` (IEEE 754 binary64, big-endian hex) is unpacked to a Python float and passed to json.dumps; `repr` is the result.",
       "inputs": "Edge values, the powers of ten 1e-30..1e30 with both neighbours and negations, 3000 random non-NaN bit patterns and 3000 random decimals rounded to 0-8 places, both from random.Random(20261201)."
+    },
+    "float_ties.jsonl": {
+      "sha256": "fad58bdd0e038226c162f3819b38c55e69757c0a7d2207fc361ab0a676cc2b7c",
+      "how": "As floats.jsonl. Every value is a tie: a second digit string as short as repr(x) reads back as x and is exactly as close to it (checked with decimal.Decimal), so repr's choice of the even last digit decides the bytes.",
+      "inputs": "Tie values found in: all powers of two (1), 2**50 + k/4 for k in 1..4095 (first 400), 4,000,000 draws of random.Random(20261201).uniform(1.6e9, 1.9e9) shaped like time.time() (143), and two values from code review (2). 546 in all."
     }
   },
   "known_divergences": [
     {
-      "input": "arrays nested more than 1000 deep",
+      "input": "arrays or objects nested more than 512 deep",
       "python": "accepted up to 9997 levels",
       "rust": "rejected with Error::TooDeep",
-      "why": "A bound keeps the recursive parser off the stack limit on server uploads; no harness record nests near it."
+      "why": "The parser is recursive; 512 levels fit a 2 MiB thread stack even in debug builds (tested). No harness record nests near it."
     }
   ]
 }
