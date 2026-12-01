@@ -54,10 +54,18 @@ the only ones allowed in synced files, and each stays contiguous so a sync can't
 
 | File | Hook | Phase |
 | --- | --- | --- |
-| `Cargo.toml` | `"nanda/*",` in `[workspace] members` | 0 |
-| `Cargo.toml` | one `# ─── Nandatown ───` block at the end of `[workspace.dependencies]` | 0 |
+| `Cargo.toml` | `"nanda/*",` first in `[workspace] members` | 0 |
+| `Cargo.toml` | one `# ─── Nandatown ───` block first in `[workspace.dependencies]`, ending at its first blank line | 0 |
 | `server/src/lib.rs` | `mod nanda;` and `.merge(nanda::mount(&state))` | 2 |
 | `ui/oss/app/src/edition.ts` | the `nandaLayer` entry in `layers` (agent tab and `lab` nav) | 2 |
+
+**Why the `Cargo.toml` hooks come first in their lists:**
+
+- Upstream adds new members and dependency blocks at the end of each list, and inserts new
+  entries under its own section comments.
+- A hook placed at the head never sits next to either kind of edit, so neither can conflict
+  with it.
+- The hook check's self-test proves this with a merge simulation.
 
 After every upstream sync, `scripts/nanda/check-hooks.sh` (Phase 0) checks that each hook is
 still in place. Nothing else in `cli/`, `server/src/state.rs`, `server/src/openapi.rs`,
