@@ -1,0 +1,99 @@
+//! Floats written the way Python's `json.dumps` writes them.
+
+/// `json.dumps(x)` for a float: Python's `repr`, plus `NaN`, `Infinity` and `-Infinity`.
+///
+/// `repr` writes the shortest digits that read back as `x`. It switches to an exponent when the
+/// decimal exponent is below -4 or at least 16, signs the exponent and pads it to two digits
+/// (`1e-05`, `1e+16`), and otherwise writes positional notation that always has a fraction
+/// (`100.0`, `0.0001`). Rust's `{:e}` already gives the shortest round-trip digits, so only the
+/// layout differs.
+pub fn float_repr(x: f64) -> String {
+    if x.is_nan() {
+        return "NaN".to_owned();
+    }
+    if x.is_infinite() {
+        let text = if x > 0.0 { "Infinity" } else { "-Infinity" };
+        return text.to_owned();
+    }
+    let scientific = format!("{:e}", x.abs());
+    let (mantissa, exponent) = scientific
+        .split_once('e')
+        .expect("LowerExp always writes an exponent");
+    let exponent: i32 = exponent
+        .parse()
+        .expect("LowerExp writes a decimal exponent");
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let sign = if x.is_sign_negative() { "-" } else { "" };
+    let body = if !(-4..16).contains(&exponent) {
+        exponential(&digits, exponent)
+    } else {
+        positional(&digits, exponent)
+    };
+    format!("{sign}{body}")
+}
+
+/// `d[.ddd]e±XX`, as `repr(1.5e+16)`.
+fn exponential(digits: &str, exponent: i32) -> String {
+    let (lead, rest) = digits.split_at(1);
+    let fraction = if rest.is_empty() {
+        String::new()
+    } else {
+        format!(".{rest}")
+    };
+    let sign = if exponent < 0 { '-' } else { '+' };
+    format!("{lead}{fraction}e{sign}{:02}", exponent.unsigned_abs())
+}
+
+/// Positional notation with at least one fractional digit, for exponents in `-4..16`.
+fn positional(digits: &str, exponent: i32) -> String {
+    match usize::try_from(exponent) {
+        Ok(exponent) => {
+            let integer_len = exponent + 1;
+            if digits.len() <= integer_len {
+                format!("{digits:0<integer_len$}.0")
+            } else {
+                let (integer, fraction) = digits.split_at(integer_len);
+                format!("{integer}.{fraction}")
+            }
+        }
+        Err(_) => {
+            let zeros = "0".repeat(exponent.unsigned_abs() as usize - 1);
+            format!("0.{zeros}{digits}")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::float_repr;
+
+    #[test]
+    fn matches_python_repr_at_the_notation_boundaries() {
+        let cases = [
+            (0.0, "0.0"),
+            (-0.0, "-0.0"),
+            (1.0, "1.0"),
+            (100.0, "100.0"),
+            (0.0001, "0.0001"),
+            (0.00001, "1e-05"),
+            (1.5e-7, "1.5e-07"),
+            (1e15, "1000000000000000.0"),
+            (1e16, "1e+16"),
+            (1.5e16, "1.5e+16"),
+            (1e100, "1e+100"),
+            (123.456, "123.456"),
+            (0.1 + 0.2, "0.30000000000000004"),
+            (5e-324, "5e-324"),
+        ];
+        for (x, expected) in cases {
+            assert_eq!(float_repr(x), expected, "{x:e}");
+        }
+    }
+
+    #[test]
+    fn writes_non_finite_values_as_python_json_does() {
+        assert_eq!(float_repr(f64::NAN), "NaN");
+        assert_eq!(float_repr(f64::INFINITY), "Infinity");
+        assert_eq!(float_repr(f64::NEG_INFINITY), "-Infinity");
+    }
+}

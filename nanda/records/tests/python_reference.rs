@@ -101,7 +101,10 @@ struct CanonicalCase {
 #[test]
 fn canonical_json_and_fingerprints_match_python() {
     let cases: Vec<CanonicalCase> = lines("canonical.jsonl");
-    assert!(cases.len() > 100, "the canonical reference set is unexpectedly small");
+    assert!(
+        cases.len() > 100,
+        "the canonical reference set is unexpectedly small"
+    );
     let mut failures = Vec::new();
     for case in &cases {
         let parsed = pyjson::parse(&case.input);
@@ -114,14 +117,14 @@ fn canonical_json_and_fingerprints_match_python() {
             continue;
         }
         match (case.error.as_deref(), parsed) {
-            (Some("decode"), Err(Error::UnpairedSurrogate { .. })) => {
-                failures.push(format!("{label}: Python failed to decode; Rust blamed a surrogate"))
-            }
+            (Some("decode"), Err(Error::UnpairedSurrogate { .. })) => failures.push(format!(
+                "{label}: Python failed to decode; Rust blamed a surrogate"
+            )),
             (Some("decode"), Err(_)) => {}
             (Some("encode"), Err(Error::UnpairedSurrogate { .. })) => {}
-            (Some(stage), outcome) => {
-                failures.push(format!("{label}: Python failed at {stage}, Rust gave {outcome:?}"))
-            }
+            (Some(stage), outcome) => failures.push(format!(
+                "{label}: Python failed at {stage}, Rust gave {outcome:?}"
+            )),
             (None, Err(error)) => failures.push(format!("{label}: Rust rejected it: {error}")),
             (None, Ok(value)) => {
                 let canonical = canonical_json(&value);
@@ -150,13 +153,17 @@ struct FloatCase {
 #[test]
 fn floats_render_like_python_json_dumps() {
     let cases: Vec<FloatCase> = lines("floats.jsonl");
-    assert!(cases.len() > 6000, "the float reference set is unexpectedly small");
+    assert!(
+        cases.len() > 6000,
+        "the float reference set is unexpectedly small"
+    );
     let failures: Vec<String> = cases
         .iter()
         .filter_map(|case| {
             let bits = u64::from_str_radix(&case.bits, 16).expect("bits are hex");
             let rendered = pyjson::float_repr(f64::from_bits(bits));
-            (rendered != case.repr).then(|| format!("{}: {rendered} != Python {}", case.bits, case.repr))
+            (rendered != case.repr)
+                .then(|| format!("{}: {rendered} != Python {}", case.bits, case.repr))
         })
         .collect();
     assert_none_failed("float", &failures);
