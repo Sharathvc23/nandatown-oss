@@ -136,6 +136,13 @@ drop_line "$dir/Cargo.toml" '# ─── Nandatown ───'
 printf '\n[workspace.metadata.stray]\n# ─── Nandatown ───\n' >> "$dir/Cargo.toml"
 expect_fail "dependency block marker in another table" "$dir" 'Nandatown dependency block'
 
+# An upstream sync that starts declaring a crate our block declares too makes the key a
+# duplicate, which stops every cargo command; the check names it and says which one to drop.
+dir="$(fixture upstream-declares-ours)"
+insert_before "$dir/Cargo.toml" '[profile.release]' 'indexmap = "2.14"'
+expect_fail "upstream now declares a crate the Nandatown block declares" "$dir" \
+  'indexmap is declared by upstream too'
+
 # The hooks sit at the head of their lists because upstream appends at the tail (and may
 # insert under its own section comments). Neither kind of upstream edit may conflict.
 dir="$work/merge"
