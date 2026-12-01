@@ -34,6 +34,8 @@ members = [
     "github",
     "bench",
     "bench-support",
+    # ─── Nandatown (NANDA-owned crates; see docs/NANDA_PORT.md) ──────────────
+    "nanda/*",
 ]
 
 [workspace.package]
@@ -244,6 +246,11 @@ mockito = "1"
 
 # ─── Benchmarking ───────────────────────────────────────────────────────────
 criterion = { version = "0.5", features = ["async_tokio"] }
+
+# ─── Nandatown ──────────────────────────────────────────────────────────────
+# NANDA-owned (docs/NANDA_PORT.md). Keep this block last in the table so upstream syncs, which
+# edit the blocks above, never touch it. scripts/nanda/check-hooks.sh checks it is still here.
+nanda-records = { path = "nanda/records" }
 
 [profile.release]
 strip = true
