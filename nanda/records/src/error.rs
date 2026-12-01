@@ -16,6 +16,11 @@ pub enum Error {
     #[error("JSON nests deeper than {limit} levels")]
     TooDeep { limit: usize },
 
+    /// pydantic refuses to write values nested this deep ([`crate::pyjson::PYDANTIC_MAX_DEPTH`]
+    /// values along one root-to-leaf path, the leaf included); `json.dumps` has no such limit.
+    #[error("pydantic writes at most {limit} nested values along a path")]
+    TooDeepToWrite { limit: usize },
+
     /// An integer has more digits than Python converts by default (`sys.int_info`'s 4300).
     #[error("integer at byte {offset} has more than {limit} digits")]
     IntTooLong { offset: usize, limit: usize },

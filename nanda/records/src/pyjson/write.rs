@@ -10,11 +10,18 @@
 //!
 //! All five escape `"`, `\` and C0 controls the same way (short forms where JSON has them, else
 //! lowercase `\u00XX`); `ensure_ascii` additionally escapes everything outside printable ASCII,
-//! astral characters as surrogate pairs.
+//! astral characters as surrogate pairs. The pydantic writers also refuse what pydantic refuses
+//! to write: values nested more than [`PYDANTIC_MAX_DEPTH`] deep.
 
 use std::fmt::Write as _;
 
 use super::{Value, float_repr, pydantic_float};
+use crate::Error;
+
+/// The most values pydantic writes along any path from the root, the innermost one included
+/// (pydantic 2.14.4: 254 arrays around `1` write, 255 raise "Maximum serialization depth
+/// exceeded").
+pub const PYDANTIC_MAX_DEPTH: usize = 255;
 
 #[derive(Clone, Copy)]
 struct Format {
@@ -81,15 +88,37 @@ pub fn dumps_indented(value: &Value) -> String {
     render(value, DUMPS_INDENTED)
 }
 
-/// pydantic's `dump_json()`: how the harness writes `events.jsonl`.
-pub fn pydantic_json(value: &Value) -> String {
-    render(value, PYDANTIC)
+/// pydantic's `dump_json()`: how the harness writes `events.jsonl`. Refuses, as pydantic does,
+/// values nested deeper than [`PYDANTIC_MAX_DEPTH`].
+pub fn pydantic_json(value: &Value) -> Result<String, Error> {
+    within_pydantic_depth(value)?;
+    Ok(render(value, PYDANTIC))
 }
 
 /// pydantic's `dump_json(indent=2)`: how the harness writes `profile.json`, `run.json` and
-/// `result.json`.
-pub fn pydantic_json_indented(value: &Value) -> String {
-    render(value, PYDANTIC_INDENTED)
+/// `result.json`. Refuses, as pydantic does, values nested deeper than [`PYDANTIC_MAX_DEPTH`].
+pub fn pydantic_json_indented(value: &Value) -> Result<String, Error> {
+    within_pydantic_depth(value)?;
+    Ok(render(value, PYDANTIC_INDENTED))
+}
+
+/// Checks the longest root-to-leaf path holds at most [`PYDANTIC_MAX_DEPTH`] values. Iterative,
+/// so the check itself never recurses.
+fn within_pydantic_depth(value: &Value) -> Result<(), Error> {
+    let mut stack = vec![(value, 1_usize)];
+    while let Some((value, depth)) = stack.pop() {
+        if depth > PYDANTIC_MAX_DEPTH {
+            return Err(Error::TooDeepToWrite {
+                limit: PYDANTIC_MAX_DEPTH,
+            });
+        }
+        match value {
+            Value::Array(items) => stack.extend(items.iter().map(|item| (item, depth + 1))),
+            Value::Object(object) => stack.extend(object.values().map(|item| (item, depth + 1))),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 fn render(value: &Value, format: Format) -> String {
