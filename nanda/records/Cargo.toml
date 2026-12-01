@@ -1,0 +1,7 @@
+[package]
+name = "nanda-records"
+description = "NANDA Town evidence records: Python-exact canonical JSON, fingerprints and the shared record types"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]

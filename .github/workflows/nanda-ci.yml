@@ -1,0 +1,73 @@
+name: Nanda CI
+
+# Checks for the NANDA Town port (docs/NANDA_PORT.md). Two jobs:
+#   - hooks: the few hooks NANDA keeps in files the upstream sync owns are still in place.
+#     Runs on every pull request, so a `Sync upstream core` merge that drops or moves one
+#     fails here instead of silently unwiring the port.
+#   - rust: fmt, clippy and tests for the nanda-* crates only. Unlike the workspace clippy in
+#     verify-build.yml, this clippy blocks; `--no-deps` keeps it to NANDA's own lines, so a lint
+#     in an upstream crate a nanda crate depends on can't turn it red.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: nanda-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  hooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Self-test the hook checker
+        run: scripts/nanda/check-hooks.test.sh
+
+      - name: Check the hooks in synced files
+        run: scripts/nanda/check-hooks.sh
+
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: nanda
+
+      # One `-p` per crate under nanda/, so a new crate is covered the moment it is added.
+      # `shell: bash` adds pipefail, so a broken Cargo.toml fails on cargo's own error.
+      - name: List the nanda-* packages
+        shell: bash
+        run: |
+          pkgs="$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[].name | select(startswith("nanda-")) | "-p " + .' \
+            | tr '\n' ' ')"
+          if [ -z "$pkgs" ]; then
+            echo "::error::no nanda-* packages in the workspace; is the nanda/* members hook missing?"
+            exit 1
+          fi
+          echo "NANDA_PKGS=$pkgs" >> "$GITHUB_ENV"
+
+      - name: cargo fmt --check
+        run: cargo fmt --check $NANDA_PKGS
+
+      - name: cargo clippy -D warnings
+        run: cargo clippy --locked --all-targets $NANDA_PKGS -- --no-deps -D warnings
+
+      - name: cargo test
+        run: cargo test --locked $NANDA_PKGS

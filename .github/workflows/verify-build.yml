@@ -30,7 +30,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # build + check + clippy of the whole workspace already takes 13-18 min on a warm cache
+    # (18 min on main), and a Cargo.lock change misses the cache. 20 min left no headroom:
+    # runs were cancelled mid cache-save after every step had passed.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
