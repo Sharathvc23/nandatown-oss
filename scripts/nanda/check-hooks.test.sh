@@ -49,6 +49,29 @@ drop_line() {
   grep -vF "$2" "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
+# Insert line $3 into file $1 just before the first line equal to $2.
+insert_before() {
+  awk -v anchor="$2" -v text="$3" '!done && $0 == anchor { print text; done = 1 } { print }' \
+    "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
+# Insert line $3 into file $1 just after the first line equal to $2.
+insert_after() {
+  awk -v anchor="$2" -v text="$3" '{ print } !done && $0 == anchor { print text; done = 1 }' \
+    "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
+# The root manifest as upstream has it: without the members hook or the Nandatown block.
+upstream_view() {
+  awk '
+    /^\[/ { in_deps = ($0 == "[workspace.dependencies]") }
+    in_deps && index($0, "# ─── Nandatown") == 1 { skipping = 1 }
+    skipping { if ($0 ~ /^[[:space:]]*$/) skipping = 0; next }
+    index($0, "# ─── Nandatown") || index($0, "\"nanda/*\"") { next }
+    { print }
+  ' "$1"
+}
+
 expect_pass "this repository" "$repo"
 
 dir="$(fixture members-dropped)"
@@ -87,6 +110,58 @@ expect_fail "directory under nanda/ without Cargo.toml" "$dir" 'nanda/notes has 
 dir="$(fixture hidden-dir-without-manifest)"
 mkdir -p "$dir/nanda/.scratch"
 expect_fail "hidden directory under nanda/ without Cargo.toml" "$dir" 'nanda/.scratch has no Cargo.toml'
+
+dir="$(fixture dotdot-dir-without-manifest)"
+mkdir -p "$dir/nanda/..scratch"
+expect_fail "directory named ..* under nanda/ without Cargo.toml" "$dir" 'nanda/..scratch has no Cargo.toml'
+
+# With no directory to match, cargo reads "nanda/*" as a literal member path and fails.
+dir="$(fixture no-crates)"
+rm -rf "$dir/nanda"/*
+expect_fail "nanda/ with no crate directories" "$dir" 'nanda/ has no crate directories'
+
+dir="$(fixture crate-wrong-path)"
+sed 's|nanda-records = { path = "nanda/records" }|nanda-records = { path = "nanda/elsewhere" }|' \
+  "$dir/Cargo.toml" > "$dir/Cargo.toml.tmp" && mv "$dir/Cargo.toml.tmp" "$dir/Cargo.toml"
+expect_fail "crate declared with the wrong path" "$dir" 'nanda-records'
+
+# The block ends at its first blank line; a declaration further down belongs to upstream.
+dir="$(fixture crate-outside-block)"
+drop_line "$dir/Cargo.toml" 'nanda-records = { path = "nanda/records" }'
+insert_before "$dir/Cargo.toml" '[profile.release]' 'nanda-records = { path = "nanda/records" }'
+expect_fail "crate declared below the Nandatown block" "$dir" 'nanda-records'
+
+dir="$(fixture marker-in-other-table)"
+drop_line "$dir/Cargo.toml" '# ─── Nandatown ───'
+printf '\n[workspace.metadata.stray]\n# ─── Nandatown ───\n' >> "$dir/Cargo.toml"
+expect_fail "dependency block marker in another table" "$dir" 'Nandatown dependency block'
+
+# The hooks sit at the head of their lists because upstream appends at the tail (and may
+# insert under its own section comments). Neither kind of upstream edit may conflict.
+dir="$work/merge"
+mkdir -p "$dir"
+cp "$repo/Cargo.toml" "$dir/ours"
+upstream_view "$dir/ours" > "$dir/base"
+cp "$dir/base" "$dir/theirs"
+insert_after "$dir/theirs" '    # ─── OSS crates ─────────────────────────────────────────────────────────' '    "upstream-first",'
+insert_before "$dir/theirs" ']' '    "upstream-last",'
+insert_after "$dir/theirs" '# ─── Internal OSS crates ────────────────────────────────────────────────────' 'upstream-first = { path = "upstream-first" }'
+insert_before "$dir/theirs" '[profile.release]' '# ─── Upstream block ───'
+insert_before "$dir/theirs" '[profile.release]' 'upstream-last = "1"'
+insert_before "$dir/theirs" '[profile.release]' ''
+if git merge-file -q -p "$dir/ours" "$dir/base" "$dir/theirs" > "$dir/merged"; then
+  if grep -qF '"upstream-last",' "$dir/merged" && grep -qF 'upstream-first = ' "$dir/merged"; then
+    tree="$(fixture merged-tree)"
+    cp "$dir/merged" "$tree/Cargo.toml"
+    expect_pass "upstream edits at both ends merge cleanly and keep the hooks" "$tree"
+  else
+    printf 'FAIL  merge simulation: upstream edits missing from the merge\n'
+    failures=$((failures + 1))
+  fi
+else
+  printf 'FAIL  merge simulation: upstream edits at the head or tail conflict with the hooks\n'
+  failures=$((failures + 1))
+fi
 
 if [ "$failures" -ne 0 ]; then
   printf '\n%d check-hooks self-test(s) failed\n' "$failures"
