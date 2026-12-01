@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
+    # ─── Nandatown (NANDA-owned; docs/NANDA_PORT.md). First, above upstream's list ─
+    "nanda/*",
     # ─── OSS crates ─────────────────────────────────────────────────────────
     "auth",
     "compress",
@@ -34,8 +36,6 @@ members = [
     "github",
     "bench",
     "bench-support",
-    # ─── Nandatown (NANDA-owned crates; see docs/NANDA_PORT.md) ──────────────
-    "nanda/*",
 ]
 
 [workspace.package]
@@ -43,6 +43,12 @@ edition = "2024"
 version = "0.1.0"
 
 [workspace.dependencies]
+# ─── Nandatown ──────────────────────────────────────────────────────────────
+# NANDA-owned (docs/NANDA_PORT.md). First in the table because upstream appends at the end and
+# inserts under its own section comments, so neither edit lands next to this block. The block
+# ends at its first blank line; scripts/nanda/check-hooks.sh checks it is still here.
+nanda-records = { path = "nanda/records" }
+
 # ─── Internal OSS crates ────────────────────────────────────────────────────
 nasiko-auth = { path = "auth" }
 nasiko-compress = { path = "compress" }
@@ -246,11 +252,6 @@ mockito = "1"
 
 # ─── Benchmarking ───────────────────────────────────────────────────────────
 criterion = { version = "0.5", features = ["async_tokio"] }
-
-# ─── Nandatown ──────────────────────────────────────────────────────────────
-# NANDA-owned (docs/NANDA_PORT.md). Keep this block last in the table so upstream syncs, which
-# edit the blocks above, never touch it. scripts/nanda/check-hooks.sh checks it is still here.
-nanda-records = { path = "nanda/records" }
 
 [profile.release]
 strip = true

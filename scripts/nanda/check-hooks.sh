@@ -27,11 +27,12 @@ members_block() {
   ' "$manifest"
 }
 
-# The lines of [workspace.dependencies] from the Nandatown marker to the end of the table.
+# The Nandatown block of [workspace.dependencies]: from its marker to the first blank line.
 nanda_dependency_block() {
   awk -v marker="$marker" '
     /^\[/ { in_deps = ($0 == "[workspace.dependencies]"); in_block = 0; next }
     in_deps && index($0, marker) == 1 { in_block = 1 }
+    in_block && /^[[:space:]]*$/ { in_block = 0 }
     in_block { print }
   ' "$manifest"
 }
@@ -63,10 +64,13 @@ check_workspace_hooks() {
 # declared in the Nandatown dependency block; a directory without a manifest breaks every cargo
 # command in the workspace.
 check_crates() {
-  local block entry rel name
+  local block entry rel name crates=0
   block="$(nanda_dependency_block)"
-  for entry in "$root"/nanda/* "$root"/nanda/.[!.]*; do
+  # dotglob: cargo's glob matches hidden names too (never `.` or `..`); nullglob: no literal `*`.
+  shopt -s dotglob nullglob
+  for entry in "$root"/nanda/*; do
     [ -d "$entry" ] || continue
+    crates=$((crates + 1))
     rel="nanda/${entry##*/}"
     if [ ! -f "$entry/Cargo.toml" ]; then
       problem "$rel has no Cargo.toml; every directory directly under nanda/ is loaded as a crate"
@@ -81,6 +85,10 @@ check_crates() {
       problem "Cargo.toml: $name ($rel) is not declared in the Nandatown dependency block"
     fi
   done
+  shopt -u dotglob nullglob
+  if [ "$crates" -eq 0 ]; then
+    problem 'nanda/ has no crate directories; cargo reads an unmatched "nanda/*" as a literal member path'
+  fi
 }
 
 if [ ! -f "$manifest" ]; then
