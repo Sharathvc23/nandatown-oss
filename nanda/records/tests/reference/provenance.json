@@ -7,7 +7,8 @@
   },
   "environment": {
     "python": "3.12.16",
-    "pydantic": "2.14.4"
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5"
   },
   "recorded_on": "2026-12-01",
   "files": {
@@ -25,6 +26,16 @@
       "sha256": "fad58bdd0e038226c162f3819b38c55e69757c0a7d2207fc361ab0a676cc2b7c",
       "how": "As floats.jsonl. Every value is a tie: a second digit string as short as repr(x) reads back as x and is exactly as close to it (checked with decimal.Decimal), so repr's choice of the even last digit decides the bytes.",
       "inputs": "Tie values found in: all powers of two (1), 2**50 + k/4 for k in 1..4095 (first 400), 4,000,000 draws of random.Random(20261201).uniform(1.6e9, 1.9e9) shaped like time.time() (143), and two values from code review (2). 546 in all."
+    },
+    "writers.jsonl": {
+      "sha256": "ad6def3f29925e43e064fa2a3843b48d411b5f1f8cd7fd44c931f7ba58216292",
+      "how": "Each line's `input` is passed to json.loads, and the value is then written four ways: `dumps` = json.dumps(v), `dumps_indent` = json.dumps(v, indent=2), `pydantic` = pydantic.TypeAdapter(typing.Any).dump_json(v) and `pydantic_indent` = the same with indent=2, both decoded as UTF-8. These are the writers behind intents.jsonl, manifest.json/attestation.json, events.jsonl and profile/run/result.json.",
+      "inputs": "Every canonical.jsonl input that decodes, encodes and nests at most 512 deep (101), plus 11 documents built for the writers: every escape kind (C0 controls, DEL, U+0085, U+2028/9, U+FFFF, astral characters), empty and nested containers, insertion-ordered keys, non-finite floats and integers beyond 64 bits."
+    },
+    "pydantic_floats.jsonl": {
+      "sha256": "8101c34e77eb64f57e4e38869850a11146cf41ec1121e9f0f63dbf5db700590f",
+      "how": "Each line's `bits` (from floats.jsonl, then float_ties.jsonl) is unpacked to a Python float and passed to pydantic.TypeAdapter(float).dump_json; `pydantic` is the result decoded as UTF-8 (NaN and infinities become null).",
+      "inputs": "The 6285 values of floats.jsonl followed by the 546 of float_ties.jsonl."
     }
   },
   "known_divergences": [

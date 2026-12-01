@@ -2,39 +2,13 @@
 //! (`tests/reference/provenance.json` says how). Each test reports every mismatch, not just the
 //! first, so one run shows the whole gap.
 
-use std::path::{Path, PathBuf};
+mod common;
 
+use common::{assert_none_failed, lines, reference, short};
 use nanda_records::pyjson::{self, MAX_DEPTH};
 use nanda_records::{Error, canonical_json, fingerprint};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-
-fn reference(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/reference")
-        .join(name)
-}
-
-fn lines<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
-    let text = std::fs::read_to_string(reference(name)).expect("reference file is readable");
-    text.lines()
-        .map(|line| serde_json::from_str(line).expect("reference line is JSON"))
-        .collect()
-}
-
-fn assert_none_failed(what: &str, failures: &[String]) {
-    assert!(
-        failures.is_empty(),
-        "{} {what} mismatch(es); first ones:\n{}",
-        failures.len(),
-        failures
-            .iter()
-            .take(12)
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-}
 
 /// How deep `input`'s arrays and objects nest, outside strings.
 fn nesting(input: &str) -> usize {
@@ -53,14 +27,6 @@ fn nesting(input: &str) -> usize {
         }
     }
     deepest
-}
-
-fn short(text: &str) -> String {
-    let mut out: String = text.chars().take(60).collect();
-    if text.chars().count() > 60 {
-        out.push('…');
-    }
-    format!("{out:?}")
 }
 
 #[derive(Deserialize)]
