@@ -48,6 +48,7 @@ version = "0.1.0"
 # inserts under its own section comments, so neither edit lands next to this block. The block
 # ends at its first blank line; scripts/nanda/check-hooks.sh checks it is still here.
 nanda-records = { path = "nanda/records" }
+indexmap = "2"
 
 # ─── Internal OSS crates ────────────────────────────────────────────────────
 nasiko-auth = { path = "auth" }

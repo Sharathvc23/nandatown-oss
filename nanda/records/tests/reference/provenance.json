@@ -1,0 +1,33 @@
+{
+  "description": "Python harness behaviour that nanda-records must reproduce. Recorded once, outside this repository; no Python runs in this repository or its CI (docs/NANDA_PORT.md, \"Rust only\").",
+  "source": {
+    "repository": "projnanda/nandatown",
+    "commit": "09317903cd7e33ec2a79b88af447b5403c6d2054",
+    "package_version": "0.2.0"
+  },
+  "environment": {
+    "python": "3.12.16",
+    "pydantic": "2.14.4"
+  },
+  "recorded_on": "2026-12-01",
+  "files": {
+    "canonical.jsonl": {
+      "sha256": "1b6f2d32d1910839dfc23ee35379f1e334ebd3e920d6dccc5a4df5f2979d60f8",
+      "how": "Each line's `input` is passed to json.loads, then to nandatown.records.canonical_json and nandatown.records.fingerprint. A line with `error` names the stage that raised: `decode` (json.loads raised ValueError or RecursionError) or `encode` (fingerprint raised UnicodeEncodeError on an unpaired surrogate).",
+      "inputs": "Hand-picked edge cases: scalars, number forms, escapes, unpaired surrogates, key ordering, duplicate keys, nesting and malformed documents."
+    },
+    "floats.jsonl": {
+      "sha256": "3c6e816e8db3b6b2a75184e50600501ceb68e1712e326fee868e61b704d9d8b7",
+      "how": "Each line's `bits` (IEEE 754 binary64, big-endian hex) is unpacked to a Python float and passed to json.dumps; `repr` is the result.",
+      "inputs": "Edge values, the powers of ten 1e-30..1e30 with both neighbours and negations, 3000 random non-NaN bit patterns and 3000 random decimals rounded to 0-8 places, both from random.Random(20261201)."
+    }
+  },
+  "known_divergences": [
+    {
+      "input": "arrays nested more than 1000 deep",
+      "python": "accepted up to 9997 levels",
+      "rust": "rejected with Error::TooDeep",
+      "why": "A bound keeps the recursive parser off the stack limit on server uploads; no harness record nests near it."
+    }
+  ]
+}
