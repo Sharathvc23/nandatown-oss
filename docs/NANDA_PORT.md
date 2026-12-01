@@ -29,8 +29,29 @@ Rust port reaches parity.
 - It takes fixes only, and each fix is mirrored here in the same week.
 - Any change in how an evaluator judges a run gets a new evaluator version on both sides. The
   existing version is never edited.
-- This keeps the golden traces and fixtures that both implementations are tested against
-  stable.
+- This keeps the reference data that the Rust tests compare against stable.
+
+## Rust only
+
+The port is written entirely in Rust. No Python code is added to this repository, and no CI job
+runs Python. The Python harness is used only to record the outputs the Rust port must
+reproduce.
+
+**How the reference data is made:**
+
+- The harness at the baseline commit is run **once, outside this repository**.
+- The recorded outputs are committed as plain data under `nanda/<crate>/tests/reference/`.
+  These include bundles, event traces, verdicts and HTTP exchanges.
+- Each data set carries a `provenance.json`, which names the baseline commit, the command that
+  produced it and the date.
+- Rust tests compare against these files. Most comparisons are byte for byte.
+- Data is re-recorded only when a fix mirrored from the frozen Python repository changes it.
+  The re-recording is a separate commit with its own provenance.
+
+**Python-made bundles still verify.** Rust writes the same bytes the Python harness writes for
+the same run, so bundles and receipts made with the Python tool keep verifying after the
+Python repository is archived. Proving that takes no Python at test time: the Rust output must
+equal the recorded Python output.
 
 ## Where the code lives
 
@@ -171,10 +192,12 @@ Every Python module listed below has one destination.
 | `square/` | — | Dropped. Only stale `.pyc` files are left on `main`. |
 | `apps/nest-dashboard` | — | Moves to its own repository in Phase 7. It never called the harness. |
 
-## Rules both implementations keep
+## Compatibility rules
 
-These rules make every bundle checkable across languages. While the port is in progress, the
-Rust verifier must accept Python bundles, and the Python verifier must accept Rust bundles.
+These rules keep the Rust port compatible with the bundles the Python harness produced:
+
+- The Rust verifier accepts every bundle the Python harness produced.
+- Rust writes the bytes Python would have written.
 
 - **Hash bytes as stored.** A verifier hashes record files exactly as they are on disk. It
   re-serializes only to build canonical JSON. Canonical JSON means sorted keys, `,` and `:`
@@ -192,7 +215,8 @@ Rust verifier must accept Python bundles, and the Python verifier must accept Ru
 - **The same seed gives the same trace.**
   - The Lab's random source is a port of CPython's Mersenne Twister.
   - CPython calls it only from `layers/transport.py` and `layers/identity.py`.
-  - Golden traces cover every bundled scenario over a fixed set of seeds.
+  - Reference traces, recorded once at the baseline, cover every bundled scenario over a
+    fixed set of seeds.
   - Rust output must match these traces byte for byte.
 - **Old bundles keep replaying.**
 
@@ -223,7 +247,7 @@ Each phase ships as a series of small pull requests from `nanda/<phase>-<slice>`
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | This document, empty crates, hook check, CI, copied fixtures, parity workflow | In progress |
+| 0 | This document, empty crates, hook check, CI, recorded reference data (no Python code) | In progress |
 | 1 | `nanda-records`, `nanda-identity`, `nanda-evidence`, and the CLI `evidence` and `identity` commands | Not started |
 | 2 | **Milestone 1:** `nanda-path`, `nandatown test`, the server API and storage, and the Evaluations tab | Not started |
 | 3 | `nanda-lab`, `nandatown sim`, the Lab page | Not started |
