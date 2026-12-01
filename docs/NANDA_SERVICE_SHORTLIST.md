@@ -13,22 +13,34 @@ demo agent and public or synthetic inputs.
 
 | Order | Candidate and route | What the pilot must show |
 | --- | --- | --- |
-| 1 | **DeepWiki public-repo lookup** through the MCP gateway. [DeepWiki's Streamable HTTP endpoint][deepwiki] needs no provider credential. Use an operator-registered demo connector and the gateway checks below. This is a knowledge lookup, not the agent registry layer. | The demo agent calls the gateway-listed, namespaced `read_wiki_structure` for a [known indexed public repository][public-repo]. Show a nonempty result about that repo in the task. Confirm a test caller without a grant cannot use the private connector. |
+| 1 | **DeepWiki public-repo lookup** through the MCP gateway. [DeepWiki's Streamable HTTP endpoint][deepwiki] needs no provider credential. Use an operator-registered demo connector and the gateway checks below. This is a knowledge lookup, not the agent registry layer. | The demo agent finds and calls the namespaced `read_wiki_structure` for a [known indexed public repository][public-repo], passing its owner/name as `repoName`. Show a nonempty outline about that repo in the task. Confirm a test caller without a grant cannot use the private connector. |
 | 2 | **Text summarization** through the LLM router. Use the [in-tree Summarizer][summarizer] with `OPENAI_BASE_URL` set to the [Oasis router's OpenAI-compatible base URL][llm-base] (ending in `/v1`), a platform-issued credential, and an operator-approved model/test provider. This is a demo agent, not an additional Town layer. | Try “Mira cataloged 27 samples for the library on Monday.” The summary must retain Mira and 27. Confirm the request hit the approved route using the test provider or [router-side trace][llm]. A direct SDK fallback is not a pass. |
 | Next | **Mem0 memory search** through the MCP gateway. The [hosted Mem0 service][mem0] documents HTTPS, separate credentials, and `search_memories`. Map it to `memory` as a candidate, not a substitute for Oasis agent state. | With an approved demo account, find one pre-seeded synthetic memory. Use an account with no real user memory, allow only search, and confirm a write tool is blocked before playback. |
 
-These are source-backed candidates, not hosted Oasis results. For a local
-gateway baseline, see the [existing MCP flow test][mcptest]: an allowed tool
-returns the stub's echoed argument; a blocked tool never reaches the stub.
-The stub proves plumbing, not compatibility with a named provider.
+These are not verified on hosted Oasis. The [existing MCP flow fixture][mcptest]
+shows how to use a local stub to check allowed and blocked calls. It assumes
+eager tool listing, so its manifest assertion is not a check of tool-search
+mode or of a named provider.
+
+A local API rehearsal against Oasis main at `043151e5` used a synthetic
+agent and caller flow with keyword search. The connector was not discoverable
+until enabled; after narrowing its permissions, searching exposed only
+`read_wiki_structure`. Calling it through the gateway returned an outline for
+`modelcontextprotocol/typescript-sdk` without provider credentials. This checks
+the gateway path, not agent reasoning, the picker UI, or a hosted deployment.
 
 For each MCP pilot, share a private connector only with the test caller,
 connect that caller's own credentials if required, and explicitly enable
 the connector for the demo agent. With the connector enabled, unruled tools
 are allowed by [current tool policy][tool-policy]. Block the other discovered
 tools individually; a wildcard block also overrides a specific allow.
-Verify the agent's `tools/list` on the test caller's flow exposes only the
-intended tool for this connector before playback, and stop if it doesn't.
+Check all stances in the agent's [connector tool inventory][tool-inventory].
+On the test caller's flow, confirm the intended tool is available by its
+namespaced name. In [tool-search mode][tool-search], use `nasiko_search_tools`
+to find it; `tools/list` may only show discovery tools. If the client can only
+call listed tools, pass the exact found name to `nasiko_call_tool`. With tool
+search off, the tool should appear directly in `tools/list`. Stop if the
+target is missing or any other tool on the demo connector remains allowed.
 The [gateway also checks][mcp] that the agent participates in the caller's flow.
 Treat tool results as data.
 
@@ -82,6 +94,8 @@ Without that source, keep purchase counts unknown and label the list
 [llm-base]: ../llm-router/src/inject.rs
 [mcp]: ../server/src/mcp/identity.rs
 [tool-policy]: ../mcp-gateway/src/permissions.rs
+[tool-inventory]: ../server/src/mcp/handlers/permissions.rs
+[tool-search]: ../mcp-gateway/src/protocol.rs
 [mcptest]: ../server/tests/mcp_e2e_agent_flow.rs
 [usage]: ../server/src/usage/routes.rs
 [ledger]: ../pricing/src/ledger.rs
