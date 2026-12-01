@@ -1,10 +1,11 @@
 # NANDA Town service integration shortlist
 
-Use one public-repository lookup to prove that a Town user can pick a service
-and see a real result through Oasis. Keep the [twelve-layer map in PR #20][map]
-as the proposal for what each district represents; this shortlist covers
-candidate integrations and what it would take to rank services by purchases
-([#11][issue]). It does not change the picker, grant access, or register services.
+Oasis is the Rust NANDA Town platform in this repository (`projnanda/nandatown-oss`).
+The [twelve-layer service map][map] matches the Lab's protocol layers to current
+platform services and identifies gaps for future work. Districts are a separate
+[UI task][districts]. For [#11][issue], start with one public-repository lookup:
+can a Town user pick the service and see its result? The remaining candidates
+and the evidence needed to rank purchases are below.
 
 ## First routes to try
 
@@ -14,7 +15,7 @@ demo agent and public or synthetic inputs.
 | Order | Candidate and route | What the pilot must show |
 | --- | --- | --- |
 | 1 | **DeepWiki public-repo lookup** through the MCP gateway. [DeepWiki's Streamable HTTP endpoint][deepwiki] needs no provider credential. Use an operator-registered demo connector and the gateway checks below. This is a knowledge lookup, not the agent registry layer. | The demo agent finds and calls the namespaced `read_wiki_structure` for a [known indexed public repository][public-repo], passing its owner/name as `repoName`. Show a nonempty outline about that repo in the task. Confirm a test caller without a grant cannot use the private connector. |
-| 2 | **Text summarization** through the LLM router. Use the [in-tree Summarizer][summarizer] with `OPENAI_BASE_URL` set to the [Oasis router's OpenAI-compatible base URL][llm-base] (ending in `/v1`), a platform-issued credential, and an operator-approved model/test provider. This is a demo agent, not an additional Town layer. | Try “Mira cataloged 27 samples for the library on Monday.” The summary must retain Mira and 27. Confirm the request hit the approved route using the test provider or [router-side trace][llm]. A direct SDK fallback is not a pass. |
+| 2 | **Text summarization** through the LLM router (not yet run). Deploy the [in-tree Summarizer][summarizer] through the normal [agent deployment flow][deploy]. Do not give the agent a provider API key; see the router prerequisites below. | Try “Mira cataloged 27 samples for the library on Monday.” The summary must retain Mira and 27. Confirm the request hit the approved route using the test provider or a [router-side trace][llm]. A direct SDK call to a provider is not a pass. |
 | Next | **Mem0 memory search** through the MCP gateway. The [hosted Mem0 service][mem0] documents HTTPS, separate credentials, and `search_memories`. Map it to `memory` as a candidate, not a substitute for Oasis agent state. | With an approved demo account, find one pre-seeded synthetic memory. Use an account with no real user memory, allow only search, and confirm a write tool is blocked before playback. |
 
 These are not verified on hosted Oasis. The [existing MCP flow fixture][mcptest]
@@ -28,6 +29,15 @@ until enabled; after narrowing its permissions, searching exposed only
 `read_wiki_structure`. Calling it through the gateway returned an outline for
 `modelcontextprotocol/typescript-sdk` without provider credentials. This checks
 the gateway path, not agent reasoning, the picker UI, or a hosted deployment.
+
+**Summarizer prerequisites.** The platform operator needs a router URL reachable
+from the agent (`LLM_GATEWAY_BASE_URL`), a configured `AGENT_JWT_SECRET`, and a
+model the router can serve through an approved provider or test backend. Use
+the router's default model or set `OPENAI_MODEL` to one it serves. At
+deployment, Oasis [injects][llm-base] `OPENAI_BASE_URL` (the router's `/v1`
+URL) and `OPENAI_API_KEY` (a platform-issued agent token). If injection is
+skipped, [deployment can still proceed][deploy-wiring]. Stop there and fix the
+router configuration before sending the test task.
 
 For each MCP pilot, share a private connector only with the test caller,
 connect that caller's own credentials if required, and explicitly enable
@@ -81,7 +91,7 @@ the source, cutoff, mapping coverage and permitted audience with the result.
 Without that source, keep purchase counts unknown and label the list
 **pilot order**, not most bought.
 
-[map]: https://github.com/projnanda/nandatown-oss/pull/20
+[map]: https://github.com/projnanda/nandatown-oss/blob/dd2d6f7f6faa9c79eb002f7c94712db2f3a5266e/docs/NANDA_PORT.md#the-twelve-layers-on-this-platform
 [issue]: https://github.com/projnanda/nandatown-oss/issues/11
 [layer-ids]: https://github.com/projnanda/nandatown/blob/09317903cd7e33ec2a79b88af447b5403c6d2054/src/nandatown/layers/__init__.py#L13-L26
 [districts]: https://github.com/projnanda/nandatown-oss/issues/12
@@ -90,6 +100,8 @@ Without that source, keep purchase counts unknown and label the list
 [public-repo]: https://deepwiki.com/modelcontextprotocol/typescript-sdk
 [mem0]: https://github.com/mem0ai/mem0/blob/main/docs/platform/mem0-mcp.mdx
 [summarizer]: ../agents/summarizer/src/agent_executor.py
+[deploy]: ../README.md#deploy-your-own-agents
+[deploy-wiring]: ../server/src/llm_router/wiring.rs
 [llm]: ../llm-router/src/handlers/chat.rs
 [llm-base]: ../llm-router/src/inject.rs
 [mcp]: ../server/src/mcp/identity.rs
