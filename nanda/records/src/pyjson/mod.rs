@@ -9,14 +9,15 @@
 //! - Objects keep insertion order, and a repeated key keeps its first position with its last
 //!   value, as a Python dict does.
 
-mod canonical;
 mod float;
 mod number;
 mod parse;
+mod write;
 
-pub(crate) use canonical::write_canonical;
-pub use float::float_repr;
+pub use float::{float_repr, pydantic_float};
 pub use parse::parse;
+pub(crate) use write::canonical;
+pub use write::{dumps, dumps_indented, pydantic_json, pydantic_json_indented};
 
 /// How deeply arrays and objects may nest. Python accepts deeper documents (9997 levels on
 /// 3.12), but the parser recurses: 512 levels fit a 2 MiB thread stack even in a debug build

@@ -3,13 +3,11 @@
 
 use sha2::{Digest, Sha256};
 
-use crate::pyjson::{Value, write_canonical};
+use crate::pyjson::{Value, canonical};
 
 /// `value` as `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 pub fn canonical_json(value: &Value) -> String {
-    let mut out = String::new();
-    write_canonical(value, &mut out);
-    out
+    canonical(value)
 }
 
 /// `"sha256:"` and the hex SHA-256 of `value`'s canonical JSON in UTF-8.

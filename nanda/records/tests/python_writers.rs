@@ -8,6 +8,9 @@ use common::{assert_none_failed, lines, short};
 use nanda_records::pyjson::{self, Value};
 use serde::Deserialize;
 
+/// One of the writers under test, as a plain function.
+type Writer = fn(&Value) -> String;
+
 #[derive(Deserialize)]
 struct WriterCase {
     input: String,
@@ -33,7 +36,7 @@ fn writers_produce_the_bytes_python_writes() {
                 continue;
             }
         };
-        let writers: [(&str, fn(&Value) -> String, &str); 4] = [
+        let writers: [(&str, Writer, &str); 4] = [
             ("json.dumps", pyjson::dumps, &case.dumps),
             (
                 "json.dumps(indent=2)",
