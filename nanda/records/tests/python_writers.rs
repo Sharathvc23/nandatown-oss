@@ -11,6 +11,15 @@ use serde::Deserialize;
 /// One of the writers under test, as a plain function.
 type Writer = fn(&Value) -> String;
 
+/// Every recorded document nests well within pydantic's limit, so these writers succeed.
+fn pydantic(value: &Value) -> String {
+    pyjson::pydantic_json(value).expect("recorded documents are within pydantic's depth")
+}
+
+fn pydantic_indented(value: &Value) -> String {
+    pyjson::pydantic_json_indented(value).expect("recorded documents are within pydantic's depth")
+}
+
 #[derive(Deserialize)]
 struct WriterCase {
     input: String,
@@ -43,10 +52,10 @@ fn writers_produce_the_bytes_python_writes() {
                 pyjson::dumps_indented,
                 &case.dumps_indent,
             ),
-            ("pydantic", pyjson::pydantic_json, &case.pydantic),
+            ("pydantic", pydantic, &case.pydantic),
             (
                 "pydantic(indent=2)",
-                pyjson::pydantic_json_indented,
+                pydantic_indented,
                 &case.pydantic_indent,
             ),
         ];

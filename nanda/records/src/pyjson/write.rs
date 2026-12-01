@@ -190,7 +190,10 @@ fn write_str(s: &str, ensure_ascii: bool, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::super::parse;
-    use super::{canonical, dumps, dumps_indented, pydantic_json, pydantic_json_indented};
+    use super::{
+        PYDANTIC_MAX_DEPTH, canonical, dumps, dumps_indented, pydantic_json, pydantic_json_indented,
+    };
+    use crate::Error;
 
     fn value(text: &str) -> super::Value {
         parse(text).expect("test input is valid")
@@ -244,12 +247,38 @@ mod tests {
         let doc = value(r#"{"a": [], "b": {"c": [1, {}]}}"#);
         let layout = "{\n  \"a\": [],\n  \"b\": {\n    \"c\": [\n      1,\n      {}\n    ]\n  }\n}";
         assert_eq!(dumps_indented(&doc), layout);
-        assert_eq!(pydantic_json_indented(&doc), layout);
+        assert_eq!(pydantic_json_indented(&doc).as_deref(), Ok(layout));
     }
 
     #[test]
     fn pydantic_writes_compact_literal_text_and_null_for_non_finite_floats() {
         let doc = value(r#"{"z": "é", "a": [NaN, 1e-05, 1e-06]}"#);
-        assert_eq!(pydantic_json(&doc), r#"{"z":"é","a":[null,0.00001,1e-6]}"#);
+        assert_eq!(
+            pydantic_json(&doc).as_deref(),
+            Ok(r#"{"z":"é","a":[null,0.00001,1e-6]}"#)
+        );
+    }
+
+    /// pydantic (2.14.4) refuses to write more than 255 values along any path from the root, the
+    /// innermost value included: 254 arrays around `1` write, 255 do not; 255 nested empty
+    /// arrays write, 256 do not. `json.dumps` has no such limit.
+    #[test]
+    fn pydantic_writers_stop_where_pydantic_does() {
+        let arrays_around_one = |n: usize| value(&format!("{}1{}", "[".repeat(n), "]".repeat(n)));
+        let empty_arrays = |n: usize| value(&format!("{}{}", "[".repeat(n), "]".repeat(n)));
+        let objects_around_one =
+            |n: usize| value(&format!("{}1{}", r#"{"a":"#.repeat(n), "}".repeat(n)));
+        let too_deep = Err(Error::TooDeepToWrite {
+            limit: PYDANTIC_MAX_DEPTH,
+        });
+        for write in [pydantic_json, pydantic_json_indented] {
+            assert!(write(&arrays_around_one(254)).is_ok());
+            assert_eq!(write(&arrays_around_one(255)), too_deep);
+            assert!(write(&empty_arrays(255)).is_ok());
+            assert_eq!(write(&empty_arrays(256)), too_deep);
+            assert!(write(&objects_around_one(254)).is_ok());
+            assert_eq!(write(&objects_around_one(255)), too_deep);
+        }
+        assert!(dumps(&arrays_around_one(400)).starts_with("[[["));
     }
 }
