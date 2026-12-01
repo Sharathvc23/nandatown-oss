@@ -76,3 +76,7 @@ jobs:
       # Runs the tests under coverage and fails below 80% of lines (the port's floor).
       - name: cargo llvm-cov (tests, 80% line floor)
         run: cargo llvm-cov --locked $NANDA_PKGS --fail-under-lines 80
+
+      # llvm-cov leaves doctests out, so they run on their own.
+      - name: cargo test --doc
+        run: cargo test --locked --doc $NANDA_PKGS
