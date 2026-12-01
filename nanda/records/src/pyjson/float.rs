@@ -2,11 +2,11 @@
 
 /// `json.dumps(x)` for a float: Python's `repr`, plus `NaN`, `Infinity` and `-Infinity`.
 ///
-/// `repr` writes the shortest digits that read back as `x`. It switches to an exponent when the
-/// decimal exponent is below -4 or at least 16, signs the exponent and pads it to two digits
+/// `repr` writes the shortest digits that read back as `x`, and when two such digit strings are
+/// equally close to `x` it takes the one ending in an even digit. It switches to an exponent when
+/// the decimal exponent is below -4 or at least 16, signs the exponent and pads it to two digits
 /// (`1e-05`, `1e+16`), and otherwise writes positional notation that always has a fraction
-/// (`100.0`, `0.0001`). Rust's `{:e}` already gives the shortest round-trip digits, so only the
-/// layout differs.
+/// (`100.0`, `0.0001`).
 pub fn float_repr(x: f64) -> String {
     if x.is_nan() {
         return "NaN".to_owned();
@@ -15,14 +15,7 @@ pub fn float_repr(x: f64) -> String {
         let text = if x > 0.0 { "Infinity" } else { "-Infinity" };
         return text.to_owned();
     }
-    let scientific = format!("{:e}", x.abs());
-    let (mantissa, exponent) = scientific
-        .split_once('e')
-        .expect("LowerExp always writes an exponent");
-    let exponent: i32 = exponent
-        .parse()
-        .expect("LowerExp writes a decimal exponent");
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let (digits, exponent) = shortest_digits(x.abs());
     let sign = if x.is_sign_negative() { "-" } else { "" };
     let body = if !(-4..16).contains(&exponent) {
         exponential(&digits, exponent)
@@ -30,6 +23,37 @@ pub fn float_repr(x: f64) -> String {
         positional(&digits, exponent)
     };
     format!("{sign}{body}")
+}
+
+/// The shortest significant digits of a finite, non-negative `x` and the decimal exponent of the
+/// first one (`0.00125` gives `("125", -3)`, zero gives `("0", 0)`).
+///
+/// The digits come from Ryu, which breaks ties toward the even digit as CPython's `repr` does;
+/// Rust's own `{:e}` rounds them up and so differs on values like 2**-25. Ryu's layout varies
+/// with magnitude, so its text is normalized here and laid out by the caller.
+fn shortest_digits(x: f64) -> (String, i32) {
+    let mut buffer = ryu::Buffer::new();
+    let text = buffer.format_finite(x);
+    let (mantissa, exponent) = match text.split_once('e') {
+        Some((mantissa, exponent)) => (
+            mantissa,
+            exponent
+                .parse::<i32>()
+                .expect("Ryu writes a decimal exponent"),
+        ),
+        None => (text, 0),
+    };
+    let (integer, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let all: String = [integer, fraction].concat();
+    let unpadded = all.trim_start_matches('0');
+    let leading_zeros = all.len() - unpadded.len();
+    let significant = unpadded.trim_end_matches('0');
+    if significant.is_empty() {
+        return ("0".to_owned(), 0);
+    }
+    let width = |n: usize| i32::try_from(n).expect("Ryu writes at most a few dozen digits");
+    let first = exponent + width(integer.len()) - width(leading_zeros) - 1;
+    (significant.to_owned(), first)
 }
 
 /// `d[.ddd]e±XX`, as `repr(1.5e+16)`.

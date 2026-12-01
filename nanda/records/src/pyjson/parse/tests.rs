@@ -77,8 +77,14 @@ fn huge_exponents_balanced_by_digits_read_like_python() {
 
 #[test]
 fn exponents_far_out_of_range_saturate_like_python() {
-    assert_eq!(parse("1e99999999999999999999"), Ok(Value::Float(f64::INFINITY)));
-    assert_eq!(parse("-1e99999999999999999999"), Ok(Value::Float(f64::NEG_INFINITY)));
+    assert_eq!(
+        parse("1e99999999999999999999"),
+        Ok(Value::Float(f64::INFINITY))
+    );
+    assert_eq!(
+        parse("-1e99999999999999999999"),
+        Ok(Value::Float(f64::NEG_INFINITY))
+    );
     assert_eq!(parse("1e-99999999999999999999"), Ok(Value::Float(0.0)));
     let Ok(Value::Float(negative_zero)) = parse("-1e-99999999999999999999") else {
         panic!("expected a float");
