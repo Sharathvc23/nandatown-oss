@@ -53,12 +53,12 @@ expect_pass "this repository" "$repo"
 
 dir="$(fixture members-dropped)"
 drop_line "$dir/Cargo.toml" '"nanda/*",'
-expect_fail "members hook dropped" "$dir" 'workspace members'
+expect_fail "members hook dropped" "$dir" '[workspace] members'
 
 dir="$(fixture members-moved)"
 drop_line "$dir/Cargo.toml" '"nanda/*",'
 printf '\n[workspace.metadata.stray]\nlist = [\n    "nanda/*",\n]\n' >> "$dir/Cargo.toml"
-expect_fail "members hook outside [workspace] members" "$dir" 'workspace members'
+expect_fail "members hook outside [workspace] members" "$dir" '[workspace] members'
 
 dir="$(fixture deps-dropped)"
 drop_line "$dir/Cargo.toml" '# ─── Nandatown'
@@ -73,9 +73,20 @@ mkdir -p "$dir/nanda/stray/src"
 printf '[package]\nname = "nasiko-stray"\n' > "$dir/nanda/stray/Cargo.toml"
 expect_fail "crate under nanda/ without the nanda- prefix" "$dir" 'nasiko-stray'
 
-dir="$(fixture file-in-nanda)"
+# Cargo's `nanda/*` glob skips plain files, so a README or a Finder .DS_Store is harmless.
+dir="$(fixture files-in-nanda)"
 printf 'notes\n' > "$dir/nanda/README.md"
-expect_fail "plain file directly under nanda/" "$dir" 'nanda/README.md'
+: > "$dir/nanda/.DS_Store"
+expect_pass "plain files under nanda/ (cargo skips them)" "$dir"
+
+# A directory without a manifest stops every cargo command in the workspace.
+dir="$(fixture dir-without-manifest)"
+mkdir -p "$dir/nanda/notes"
+expect_fail "directory under nanda/ without Cargo.toml" "$dir" 'nanda/notes has no Cargo.toml'
+
+dir="$(fixture hidden-dir-without-manifest)"
+mkdir -p "$dir/nanda/.scratch"
+expect_fail "hidden directory under nanda/ without Cargo.toml" "$dir" 'nanda/.scratch has no Cargo.toml'
 
 if [ "$failures" -ne 0 ]; then
   printf '\n%d check-hooks self-test(s) failed\n' "$failures"
