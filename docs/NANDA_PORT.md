@@ -55,8 +55,8 @@ equal the recorded Python output.
 
 ## Where the code lives
 
-`main` merges upstream Nasiko every day (see [CONTRIBUTING](../CONTRIBUTING.md)). The port
-therefore stays in paths that upstream never touches.
+`main` takes upstream Nasiko through a daily sync PR (see [CONTRIBUTING](../CONTRIBUTING.md)),
+merged when someone reviews it. The port therefore stays in paths that upstream never touches.
 
 | What | Path |
 | --- | --- |
