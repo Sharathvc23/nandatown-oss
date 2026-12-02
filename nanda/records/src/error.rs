@@ -1,0 +1,22 @@
+//! The one error type of nanda-records.
+
+/// Why a document could not be read the way the Python harness reads it.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum Error {
+    /// Not JSON as Python's `json.loads` accepts it. `offset` is a byte offset into the input.
+    #[error("invalid JSON at byte {offset}: {reason}")]
+    Decode { offset: usize, reason: &'static str },
+
+    /// A `\uXXXX` escape left a UTF-16 surrogate unpaired. Python decodes such a string but then
+    /// fails to encode it to UTF-8 when fingerprinting; a Rust `String` cannot hold it at all.
+    #[error("string escape at byte {offset} leaves an unpaired UTF-16 surrogate")]
+    UnpairedSurrogate { offset: usize },
+
+    /// Arrays and objects nest deeper than [`crate::pyjson::MAX_DEPTH`].
+    #[error("JSON nests deeper than {limit} levels")]
+    TooDeep { limit: usize },
+
+    /// An integer has more digits than Python converts by default (`sys.int_info`'s 4300).
+    #[error("integer at byte {offset} has more than {limit} digits")]
+    IntTooLong { offset: usize, limit: usize },
+}

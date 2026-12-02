@@ -43,7 +43,11 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -69,5 +73,10 @@ jobs:
       - name: cargo clippy -D warnings
         run: cargo clippy --locked --all-targets $NANDA_PKGS -- --no-deps -D warnings
 
-      - name: cargo test
-        run: cargo test --locked $NANDA_PKGS
+      # Runs the tests under coverage and fails below 80% of lines (the port's floor).
+      - name: cargo llvm-cov (tests, 80% line floor)
+        run: cargo llvm-cov --locked $NANDA_PKGS --fail-under-lines 80
+
+      # llvm-cov leaves doctests out, so they run on their own.
+      - name: cargo test --doc
+        run: cargo test --locked --doc $NANDA_PKGS

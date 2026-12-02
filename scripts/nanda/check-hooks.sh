@@ -37,6 +37,28 @@ nanda_dependency_block() {
   ' "$manifest"
 }
 
+# The lines of [workspace.dependencies] outside the Nandatown block: upstream's declarations.
+upstream_dependencies() {
+  awk -v marker="$marker" '
+    /^\[/ { in_deps = ($0 == "[workspace.dependencies]"); in_block = 0; next }
+    in_deps && index($0, marker) == 1 { in_block = 1 }
+    in_block && /^[[:space:]]*$/ { in_block = 0 }
+    in_deps && !in_block { print }
+  ' "$manifest"
+}
+
+# A crate both blocks declare is a duplicate TOML key, which stops every cargo command. Upstream
+# owns its line, so the fix is always to drop ours.
+check_shared_dependencies() {
+  local upstream key
+  upstream="$(upstream_dependencies)"
+  for key in $(nanda_dependency_block | sed -nE 's/^([A-Za-z0-9_-]+)[[:space:]]*=.*/\1/p'); do
+    if grep -qE "^$key[[:space:]]*=" <<< "$upstream"; then
+      problem "Cargo.toml: $key is declared by upstream too; delete it from the Nandatown block"
+    fi
+  done
+}
+
 # The `name` under [package] in the crate manifest $1.
 package_name() {
   awk '
@@ -97,6 +119,7 @@ if [ ! -f "$manifest" ]; then
 fi
 
 check_workspace_hooks
+check_shared_dependencies
 check_crates
 
 if [ "$problems" -ne 0 ]; then

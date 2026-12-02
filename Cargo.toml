@@ -48,6 +48,10 @@ version = "0.1.0"
 # inserts under its own section comments, so neither edit lands next to this block. The block
 # ends at its first blank line; scripts/nanda/check-hooks.sh checks it is still here.
 nanda-records = { path = "nanda/records" }
+# Third-party crates only NANDA code declares. If an upstream sync starts declaring one of
+# these too, cargo rejects the duplicate key: delete ours and use upstream's.
+indexmap = "2"
+ryu = "1"
 
 # ─── Internal OSS crates ────────────────────────────────────────────────────
 nasiko-auth = { path = "auth" }
