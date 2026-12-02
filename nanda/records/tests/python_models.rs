@@ -95,16 +95,25 @@ fn records(text: &str) -> impl Iterator<Item = &str> {
     text.split('\n').filter(|line| !line.is_empty())
 }
 
+/// Why `written` is not `original`, if it is not.
+fn mismatch(written: Result<String, Error>, original: &str) -> Option<String> {
+    match written {
+        Ok(text) if text == original => None,
+        Ok(text) => Some(format!("wrote {}", short(&text))),
+        Err(error) => Some(error.to_string()),
+    }
+}
+
 fn check_bundle(dir: &Path, failures: &mut Vec<String>) {
     let read = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
     let name = dir
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let mut expect = |file: &str, written: Result<String, Error>, original: &str| match written {
-        Ok(text) if text == original => {}
-        Ok(text) => failures.push(format!("{name}/{file}: wrote {}", short(&text))),
-        Err(error) => failures.push(format!("{name}/{file}: {error}")),
+    let mut expect = |file: &str, written: Result<String, Error>, original: &str| {
+        if let Some(problem) = mismatch(written, original) {
+            failures.push(format!("{name}/{file}: {problem}"));
+        }
     };
     let manifest = read("manifest.json").expect("a bundle has a manifest");
     let mode = match pyjson::parse(&manifest) {
@@ -163,11 +172,10 @@ fn check_bundle(dir: &Path, failures: &mut Vec<String>) {
     let intents = read("intents.jsonl").expect("intents.jsonl");
     for (n, line) in records(&intents).enumerate() {
         let file = format!("intents.jsonl:{}", n + 1);
-        if let Err(error) = Intent::from_json(line) {
-            failures.push(format!("{name}/{file}: {error}"));
-        }
-        // The harness writes intents as plain dicts with json.dumps, not through the model.
-        expect(&file, generic(line, dumps), line);
+        // The harness writes intents as plain dicts with json.dumps, not through the model, but
+        // reads them back through it.
+        let read_back = Intent::from_json(line).and_then(|_| generic(line, dumps));
+        expect(&file, read_back, line);
     }
 }
 

@@ -16,6 +16,16 @@ pub enum Error {
     #[error("JSON nests deeper than {limit} levels")]
     TooDeep { limit: usize },
 
+    /// A record failed pydantic's validation: `field` is the path to the offending value (dotted,
+    /// list positions as numbers; empty for the record itself) and `error` is pydantic's error
+    /// type, such as `missing`, `string_type` or `literal_error`.
+    #[error("{model} {field}: {error}")]
+    Invalid {
+        model: &'static str,
+        field: String,
+        error: &'static str,
+    },
+
     /// pydantic refuses to write values nested this deep ([`crate::pyjson::PYDANTIC_WRITE_DEPTH`]
     /// values along one root-to-leaf path, the leaf included); `json.dumps` has no such limit.
     #[error("pydantic writes at most {limit} nested values along a path")]

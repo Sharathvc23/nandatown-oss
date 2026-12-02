@@ -9,7 +9,13 @@
 
 mod error;
 mod fingerprint;
+mod model;
 pub mod pyjson;
 
 pub use error::Error;
 pub use fingerprint::{canonical_json, fingerprint};
+pub use model::{
+    AgentMessage, EvidenceRecord, EvidenceResult, Fault, Intent, Map, QuoteTask, Record,
+    RecordOutcome, ReleaseKind, ReleaseRef, RunRecord, StageResult, StageStatus, TaskKind,
+    TestProfile, TownEvent, Verdict,
+};
