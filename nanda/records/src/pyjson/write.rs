@@ -91,20 +91,33 @@ pub fn dumps_indented(value: &Value) -> String {
 /// pydantic's `dump_json()`: how the harness writes `events.jsonl`. Refuses, as pydantic does,
 /// values nested deeper than [`PYDANTIC_WRITE_DEPTH`].
 pub fn pydantic_json(value: &Value) -> Result<String, Error> {
-    within_pydantic_depth(value)?;
+    check_pydantic_write_depth(value)?;
     Ok(render(value, PYDANTIC))
 }
 
 /// pydantic's `dump_json(indent=2)`: how the harness writes `profile.json`, `run.json` and
 /// `result.json`. Refuses, as pydantic does, values nested deeper than [`PYDANTIC_WRITE_DEPTH`].
 pub fn pydantic_json_indented(value: &Value) -> Result<String, Error> {
-    within_pydantic_depth(value)?;
+    check_pydantic_write_depth(value)?;
     Ok(render(value, PYDANTIC_INDENTED))
+}
+
+/// A record as pydantic dumps it, compact or with `indent=2`, without the depth check: a model
+/// checks each of its `Any` values on its own (see `model::Record::any_values`).
+pub(crate) fn render_pydantic(value: &Value, indented: bool) -> String {
+    render(
+        value,
+        if indented {
+            PYDANTIC_INDENTED
+        } else {
+            PYDANTIC
+        },
+    )
 }
 
 /// Checks the longest root-to-leaf path holds at most [`PYDANTIC_WRITE_DEPTH`] values. Iterative,
 /// so the check itself never recurses.
-fn within_pydantic_depth(value: &Value) -> Result<(), Error> {
+pub(crate) fn check_pydantic_write_depth(value: &Value) -> Result<(), Error> {
     let mut stack = vec![(value, 1_usize)];
     while let Some((value, depth)) = stack.pop() {
         if depth > PYDANTIC_WRITE_DEPTH {

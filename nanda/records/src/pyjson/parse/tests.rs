@@ -212,3 +212,56 @@ fn the_pydantic_reader_limits_a_floats_integer_part() {
     let at_limit = format!("{}.5", "1".repeat(MAX_INT_DIGITS));
     assert!(parse_pydantic(&at_limit).is_ok());
 }
+
+/// pydantic validates every pair of a typed dict as the document wrote it, so its reader keeps an
+/// object's overwritten members; `json.loads` drops them, as a dict does.
+#[test]
+fn the_pydantic_reader_keeps_members_a_repeated_key_overwrote() {
+    use crate::pyjson::parse_pydantic;
+    let text = r#"{"a":1,"b":2,"a":3}"#;
+    let as_written = |value: Value| -> Vec<(String, String)> {
+        let Value::Object(object) = value else {
+            panic!("expected an object");
+        };
+        object
+            .members_as_written()
+            .into_iter()
+            .map(|(k, v)| (k.clone(), format!("{v:?}")))
+            .collect()
+    };
+    let one = |n: i64| format!("{:?}", Value::Int(Int::from(n)));
+    assert_eq!(
+        as_written(parse_pydantic(text).expect("valid")),
+        [
+            ("a".into(), one(1)),
+            ("b".into(), one(2)),
+            ("a".into(), one(3))
+        ]
+    );
+    assert_eq!(
+        as_written(parse(text).expect("valid")),
+        [("a".into(), one(3)), ("b".into(), one(2))]
+    );
+    assert_eq!(
+        parse_pydantic(text),
+        parse(text),
+        "equality compares members only"
+    );
+}
+
+/// A repeated key at every level of nesting must cost linear time and memory: each level of
+/// `{"x":0,"x":...}` once doubled the work (22 levels, 680 bytes, took 14 s and 2.6 GiB).
+#[test]
+fn nested_repeated_keys_read_in_linear_time() {
+    use crate::pyjson::{PYDANTIC_READ_DEPTH, parse_pydantic};
+    let depth = PYDANTIC_READ_DEPTH - 1;
+    let text = format!("{}1{}", r#"{"x":0,"x":"#.repeat(depth), "}".repeat(depth));
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(parse_pydantic(&text).is_ok()));
+    let parsed = finished.recv_timeout(std::time::Duration::from_secs(10));
+    assert_eq!(
+        parsed,
+        Ok(true),
+        "{depth} nested repeated keys must read promptly"
+    );
+}

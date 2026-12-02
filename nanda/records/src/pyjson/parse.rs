@@ -3,6 +3,7 @@
 //! a document may nest, and when an unpaired surrogate escape is an error.
 
 use super::number::read_float;
+use super::object::ObjectInProgress;
 use super::{Int, MAX_DEPTH, MAX_INT_DIGITS, Object, PYDANTIC_READ_DEPTH, Value};
 use crate::Error;
 
@@ -18,6 +19,9 @@ struct Rules {
     /// Whether the [`MAX_INT_DIGITS`] limit on a number's integer part applies to floats too.
     /// `json.loads` applies it to integers only.
     float_integer_part_limited: bool,
+    /// Whether an object whose keys repeat keeps every member as written (see
+    /// [`Object::members_as_written`]): pydantic validates the overwritten values of a typed dict.
+    keeps_overwritten: bool,
 }
 
 const JSON_LOADS: Rules = Rules {
@@ -25,6 +29,7 @@ const JSON_LOADS: Rules = Rules {
     empty_counts: true,
     unpaired_fails_at_once: false,
     float_integer_part_limited: false,
+    keeps_overwritten: false,
 };
 
 /// pydantic counts only containers it descends into (201 nested empty arrays read, 201 arrays
@@ -35,6 +40,7 @@ const PYDANTIC: Rules = Rules {
     empty_counts: false,
     unpaired_fails_at_once: true,
     float_integer_part_limited: true,
+    keeps_overwritten: true,
 };
 
 /// Parses `text` as `json.loads(text)` does.
@@ -116,13 +122,22 @@ impl Parser<'_> {
         }
     }
 
-    /// One value; `depth` is how many containers enclose it.
+    /// One value; `depth` is how many containers enclose it. Only a dispatch: nested containers
+    /// recurse through here, so its stack frame is kept small, debug builds included.
     fn value(&mut self, depth: usize) -> Parsed<Value> {
+        match self.peek() {
+            Some(b'{') => self.object(depth + 1),
+            Some(b'[') => self.array(depth + 1),
+            _ => self.scalar(),
+        }
+    }
+
+    /// A value that holds no other value. Kept out of [`Parser::value`]'s frame.
+    #[inline(never)]
+    fn scalar(&mut self) -> Parsed<Value> {
         let scalar = |value| Ok((value, None));
         match self.peek() {
             Some(b'"') => self.string().map(|(s, unpaired)| (Value::Str(s), unpaired)),
-            Some(b'{') => self.object(depth + 1),
-            Some(b'[') => self.array(depth + 1),
             Some(b'n') => self.literal("null").and_then(|()| scalar(Value::Null)),
             Some(b't') => self
                 .literal("true")
@@ -363,46 +378,42 @@ impl Parser<'_> {
 
     fn object(&mut self, depth: usize) -> Parsed<Value> {
         self.pos += 1;
-        let mut object = Object::new();
-        // Keys keep their surrogates: a repeated key is the same string, so it stays.
-        let mut key_unpaired = None;
-        // One per entry, by index: a repeated key's new value replaces the old one's surrogates.
-        let mut value_unpaired: Vec<Option<usize>> = Vec::new();
         self.skip_whitespace();
         let empty = self.peek() == Some(b'}');
         self.enter(depth, empty)?;
         if empty {
             self.pos += 1;
-            return Ok((Value::Object(object), None));
+            return Ok((Value::Object(Object::new()), None));
         }
+        // Boxed: this frame stays on the stack for every nested level below it.
+        let mut building = Box::new(ObjectInProgress::new(self.rules.keeps_overwritten));
         loop {
-            if self.peek() != Some(b'"') {
-                return Err(self.error("expecting property name enclosed in double quotes"));
-            }
-            let (key, unpaired) = self.string()?;
-            key_unpaired = key_unpaired.or(unpaired);
-            self.skip_whitespace();
-            if self.peek() != Some(b':') {
-                return Err(self.error("expecting ':' delimiter"));
-            }
-            self.pos += 1;
-            self.skip_whitespace();
+            let key = self.member_key(&mut building)?;
             let (value, unpaired) = self.value(depth)?;
-            // A repeated key keeps its first position and takes the new value, as in a dict.
-            let (index, _) = object.insert_full(key, value);
-            match value_unpaired.get_mut(index) {
-                Some(slot) => *slot = unpaired,
-                None => value_unpaired.push(unpaired),
-            }
+            building.add(key, value, unpaired);
             if self.separator(b'}')? {
-                let first = value_unpaired
-                    .into_iter()
-                    .flatten()
-                    .chain(key_unpaired)
-                    .min();
-                return Ok((Value::Object(object), first));
+                return Ok(building.finish());
             }
         }
+    }
+
+    /// `"key":` before a member's value, its unpaired surrogate noted. Kept out of
+    /// [`Parser::object`]'s frame.
+    #[inline(never)]
+    fn member_key(&mut self, building: &mut ObjectInProgress) -> Result<String, Error> {
+        if self.peek() != Some(b'"') {
+            return Err(self.error("expecting property name enclosed in double quotes"));
+        }
+        let (key, unpaired) = self.string()?;
+        // Keys keep their surrogates: a repeated key is the same string, so it stays.
+        building.note_key_surrogate(unpaired);
+        self.skip_whitespace();
+        if self.peek() != Some(b':') {
+            return Err(self.error("expecting ':' delimiter"));
+        }
+        self.pos += 1;
+        self.skip_whitespace();
+        Ok(key)
     }
 }
 
