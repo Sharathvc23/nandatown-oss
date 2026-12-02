@@ -1,4 +1,26 @@
-//! Floats written the way Python's `json.dumps` writes them.
+//! Floats written the way the harness's two JSON writers write them: Python's `repr` (behind
+//! `json.dumps`) and pydantic's serializer (behind `model_dump_json`).
+
+/// Where a float writer switches between positional and exponent notation, and how it writes the
+/// exponent. Both writers take the same shortest digits; only this layout differs.
+struct Notation {
+    /// The lowest decimal exponent still written positionally (positional up to 15 in both).
+    lowest_positional: i32,
+    /// Exponent digits are zero-padded to this width.
+    exponent_width: usize,
+}
+
+/// `repr`: `0.0001` but `1e-05`, `1e+16`.
+const REPR: Notation = Notation {
+    lowest_positional: -4,
+    exponent_width: 2,
+};
+
+/// pydantic-core: `0.00001` but `1e-6`, `1e+16`.
+const PYDANTIC: Notation = Notation {
+    lowest_positional: -5,
+    exponent_width: 1,
+};
 
 /// `json.dumps(x)` for a float: Python's `repr`, plus `NaN`, `Infinity` and `-Infinity`.
 ///
@@ -15,12 +37,26 @@ pub fn float_repr(x: f64) -> String {
         let text = if x > 0.0 { "Infinity" } else { "-Infinity" };
         return text.to_owned();
     }
+    lay_out(x, &REPR)
+}
+
+/// A float as pydantic's `model_dump_json` writes it: the same shortest digits as `repr`, written
+/// positionally down to a decimal exponent of -5 (`0.00001`), otherwise with an unpadded signed
+/// exponent (`1e-6`, `1e+16`). NaN and the infinities become `null`.
+pub fn pydantic_float(x: f64) -> String {
+    if !x.is_finite() {
+        return "null".to_owned();
+    }
+    lay_out(x, &PYDANTIC)
+}
+
+fn lay_out(x: f64, notation: &Notation) -> String {
     let (digits, exponent) = shortest_digits(x.abs());
     let sign = if x.is_sign_negative() { "-" } else { "" };
-    let body = if !(-4..16).contains(&exponent) {
-        exponential(&digits, exponent)
-    } else {
+    let body = if (notation.lowest_positional..16).contains(&exponent) {
         positional(&digits, exponent)
+    } else {
+        exponential(&digits, exponent, notation.exponent_width)
     };
     format!("{sign}{body}")
 }
@@ -56,8 +92,8 @@ fn shortest_digits(x: f64) -> (String, i32) {
     (significant.to_owned(), first)
 }
 
-/// `d[.ddd]e±XX`, as `repr(1.5e+16)`.
-fn exponential(digits: &str, exponent: i32) -> String {
+/// `d[.ddd]e±X`, with the exponent zero-padded to `width` digits (`1e-05` for repr's 2).
+fn exponential(digits: &str, exponent: i32, width: usize) -> String {
     let (lead, rest) = digits.split_at(1);
     let fraction = if rest.is_empty() {
         String::new()
@@ -65,10 +101,10 @@ fn exponential(digits: &str, exponent: i32) -> String {
         format!(".{rest}")
     };
     let sign = if exponent < 0 { '-' } else { '+' };
-    format!("{lead}{fraction}e{sign}{:02}", exponent.unsigned_abs())
+    format!("{lead}{fraction}e{sign}{:0width$}", exponent.unsigned_abs())
 }
 
-/// Positional notation with at least one fractional digit, for exponents in `-4..16`.
+/// Positional notation with at least one fractional digit, for exponents below 16.
 fn positional(digits: &str, exponent: i32) -> String {
     match usize::try_from(exponent) {
         Ok(exponent) => {
@@ -89,7 +125,7 @@ fn positional(digits: &str, exponent: i32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::float_repr;
+    use super::{float_repr, pydantic_float};
 
     #[test]
     fn matches_python_repr_at_the_notation_boundaries() {
@@ -127,6 +163,27 @@ mod tests {
         for (bits, expected) in cases {
             assert_eq!(float_repr(f64::from_bits(bits)), expected, "{bits:016x}");
         }
+    }
+
+    #[test]
+    fn matches_pydantic_at_its_notation_boundaries() {
+        let cases = [
+            (0.0001, "0.0001"),
+            (0.00001, "0.00001"),
+            (0.000015, "0.000015"),
+            (1e-6, "1e-6"),
+            (-2.5e-6, "-2.5e-6"),
+            (1e15, "1000000000000000.0"),
+            (1e16, "1e+16"),
+            (1.5e300, "1.5e+300"),
+            (5e-324, "5e-324"),
+            (100.0, "100.0"),
+        ];
+        for (x, expected) in cases {
+            assert_eq!(pydantic_float(x), expected, "{x:e}");
+        }
+        assert_eq!(pydantic_float(f64::NAN), "null");
+        assert_eq!(pydantic_float(f64::NEG_INFINITY), "null");
     }
 
     #[test]

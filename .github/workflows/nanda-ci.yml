@@ -11,8 +11,10 @@ name: Nanda CI
 on:
   push:
     branches: [main]
+  # Also PRs stacked on another port branch (base `nanda/...`), which otherwise get no checks
+  # until they are retargeted to main, and retargeting alone does not start a run.
   pull_request:
-    branches: [main]
+    branches: [main, "nanda/**"]
   workflow_dispatch:
 
 concurrency:
