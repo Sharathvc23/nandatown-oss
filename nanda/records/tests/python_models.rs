@@ -22,8 +22,14 @@ struct ModelCase {
     ok: bool,
     compact: Option<String>,
     indented: Option<String>,
-    #[serde(default)]
-    errors: Vec<String>,
+    first_error: Option<FirstError>,
+}
+
+/// Where and why pydantic first rejected a record: its location, dotted, and its error type.
+#[derive(Deserialize)]
+struct FirstError {
+    loc: String,
+    r#type: String,
 }
 
 /// What reading and writing `case` with `R` gives, compared with what pydantic gave.
@@ -41,18 +47,25 @@ fn check<R: Record>(case: &ModelCase) -> Option<String> {
             }
             (indented != case.indented).then(|| format!("{label}: indented output differs"))
         }
-        (Ok(_), false) => Some(format!(
-            "{label}: accepted; pydantic said {:?}",
-            case.errors
-        )),
+        (Ok(_), false) => Some(format!("{label}: accepted; pydantic rejected it")),
         (Err(error), true) => Some(format!("{label}: rejected ({error}); pydantic accepted")),
-        (Err(Error::Invalid { error, .. }), false) if !case.errors.iter().any(|e| e == error) => {
-            Some(format!(
-                "{label}: rejected as {error}; pydantic said {:?}",
-                case.errors
-            ))
+        (Err(error), false) => {
+            let first = case
+                .first_error
+                .as_ref()
+                .expect("a rejected case records pydantic's first error");
+            // A failure below the field level is pydantic's json_invalid, at the document.
+            let rust = match &error {
+                Error::Invalid { field, error, .. } => (field.as_str(), *error),
+                _ => ("", "json_invalid"),
+            };
+            (rust != (first.loc.as_str(), first.r#type.as_str())).then(|| {
+                format!(
+                    "{label}: first error {}: {}; pydantic's {}: {}",
+                    rust.0, rust.1, first.loc, first.r#type
+                )
+            })
         }
-        (Err(_), false) => None,
     }
 }
 

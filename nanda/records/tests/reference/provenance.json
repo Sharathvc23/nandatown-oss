@@ -201,9 +201,9 @@
       "inputs": "Edge values, the powers of ten 1e-30..1e30 with both neighbours and negations, 3000 random non-NaN bit patterns and 3000 random decimals rounded to 0-8 places, both from random.Random(20261201)."
     },
     "models.jsonl": {
-      "sha256": "41867a74713c67d3b5f7354a7337a0227c43ad617dd5ca30eb686ce6168722ec",
-      "how": "Each line's `input` is passed to nandatown.records.<model>.model_validate_json, `model` naming the record class. `ok` says whether pydantic accepted it; an accepted record's `compact` is model_dump_json() and `indented` is model_dump_json(indent=2); `errors` lists pydantic's error types for a rejection.",
-      "inputs": "For each of QuoteTask, TestProfile, RunRecord, Intent, TownEvent, AgentMessage, ReleaseRef, EvidenceRecord, StageResult and EvidenceResult: a realistic record (from bundles/track-0.2.0/quote-clean-stock where one exists), the record with each field removed or replaced by alternatives chosen by the field's type, an extra field, and documents that differ only below the field level (duplicate keys, NaN and Infinity literals, unpaired surrogates, nesting around pydantic's limit)."
+      "sha256": "99ad90de587a273203e78f7b9fb452204aa7984e551b52440b48451cce84aa35",
+      "how": "Each line's `input` is passed to nandatown.records.<model>.model_validate_json, `model` naming the record class. `ok` says whether pydantic accepted it; an accepted record's `compact` is model_dump_json() and `indented` is model_dump_json(indent=2); `errors` lists pydantic's error types for a rejection and `first_error` gives the first one's location (dotted) and type.",
+      "inputs": "For each of QuoteTask, TestProfile, RunRecord, Intent, TownEvent, AgentMessage, ReleaseRef, EvidenceRecord, StageResult and EvidenceResult: a realistic record (from bundles/track-0.2.0/quote-clean-stock where one exists), the record with each field removed or replaced by alternatives chosen by the field's type, an extra field, and documents that differ only below the field level (duplicate keys, NaN and Infinity literals, unpaired surrogates, nesting around pydantic's limit). Re-recorded on 2026-12-02 after code review to record pydantic's first error and to add duplicate keys in every typed dict (dict[str, str] and dict[str, list[str]]), which pydantic validates pair by pair in document order, overwritten pairs included."
     },
     "pydantic_floats.jsonl": {
       "sha256": "8101c34e77eb64f57e4e38869850a11146cf41ec1121e9f0f63dbf5db700590f",
