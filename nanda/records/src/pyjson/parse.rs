@@ -1,8 +1,41 @@
-//! A parser that accepts exactly what CPython's `json.loads` accepts (strict mode).
+//! The two JSON readers the harness uses: CPython's `json.loads` (strict mode) and pydantic's
+//! reader behind `model_validate_json`. They share one grammar and differ in two rules: how deep
+//! a document may nest, and when an unpaired surrogate escape is an error.
 
 use super::number::read_float;
-use super::{Int, MAX_DEPTH, MAX_INT_DIGITS, Object, Value};
+use super::{Int, MAX_DEPTH, MAX_INT_DIGITS, Object, PYDANTIC_READ_DEPTH, Value};
 use crate::Error;
+
+/// Where the two readers differ.
+#[derive(Clone, Copy)]
+struct Rules {
+    max_depth: usize,
+    /// Whether an empty container counts towards `max_depth`.
+    empty_counts: bool,
+    /// Whether an unpaired surrogate escape fails the parse at once, rather than only if it
+    /// survives into the value.
+    unpaired_fails_at_once: bool,
+    /// Whether the [`MAX_INT_DIGITS`] limit on a number's integer part applies to floats too.
+    /// `json.loads` applies it to integers only.
+    float_integer_part_limited: bool,
+}
+
+const JSON_LOADS: Rules = Rules {
+    max_depth: MAX_DEPTH,
+    empty_counts: true,
+    unpaired_fails_at_once: false,
+    float_integer_part_limited: false,
+};
+
+/// pydantic counts only containers it descends into (201 nested empty arrays read, 201 arrays
+/// around `1` do not), refuses any unpaired surrogate escape, and refuses any number whose
+/// integer part passes [`MAX_INT_DIGITS`] digits, a float's included.
+const PYDANTIC: Rules = Rules {
+    max_depth: PYDANTIC_READ_DEPTH,
+    empty_counts: false,
+    unpaired_fails_at_once: true,
+    float_integer_part_limited: true,
+};
 
 /// Parses `text` as `json.loads(text)` does.
 ///
@@ -10,6 +43,17 @@ use crate::Error;
 /// unpaired surrogate is reported only if the document otherwise decodes and the surrogate
 /// survives into the value: a duplicate key's replaced value takes its surrogates with it.
 pub fn parse(text: &str) -> Result<Value, Error> {
+    parse_with(text, JSON_LOADS)
+}
+
+/// Parses `text` as pydantic's `model_validate_json` reads it before validating fields: the
+/// grammar of [`parse`], but any unpaired surrogate escape is an error, and nesting stops at
+/// [`PYDANTIC_READ_DEPTH`] non-empty containers.
+pub fn parse_pydantic(text: &str) -> Result<Value, Error> {
+    parse_with(text, PYDANTIC)
+}
+
+fn parse_with(text: &str, rules: Rules) -> Result<Value, Error> {
     if text.starts_with('\u{feff}') {
         return Err(Error::Decode {
             offset: 0,
@@ -20,6 +64,7 @@ pub fn parse(text: &str) -> Result<Value, Error> {
         text,
         bytes: text.as_bytes(),
         pos: 0,
+        rules,
     };
     parser.skip_whitespace();
     let (value, unpaired) = parser.value(0)?;
@@ -40,6 +85,7 @@ struct Parser<'a> {
     text: &'a str,
     bytes: &'a [u8],
     pos: usize,
+    rules: Rules,
 }
 
 impl Parser<'_> {
@@ -143,15 +189,17 @@ impl Parser<'_> {
                 self.pos = mark;
             }
         }
-        if !fraction.is_empty() || exponent.is_some() {
-            let x = read_float(negative, integer, fraction, exponent.unwrap_or(""));
-            return Ok(Value::Float(x));
-        }
-        if integer.len() > MAX_INT_DIGITS {
+        let is_float = !fraction.is_empty() || exponent.is_some();
+        let limited = !is_float || self.rules.float_integer_part_limited;
+        if limited && integer.len() > MAX_INT_DIGITS {
             return Err(Error::IntTooLong {
                 offset: start,
                 limit: MAX_INT_DIGITS,
             });
+        }
+        if is_float {
+            let x = read_float(negative, integer, fraction, exponent.unwrap_or(""));
+            return Ok(Value::Float(x));
         }
         Ok(Value::Int(Int::from_token(&self.text[start..self.pos])))
     }
@@ -253,6 +301,9 @@ impl Parser<'_> {
         }
         match char::from_u32(unit) {
             Some(c) => out.push(c),
+            None if self.rules.unpaired_fails_at_once => {
+                return Err(Error::UnpairedSurrogate { offset: at });
+            }
             None => {
                 unpaired.get_or_insert(at);
                 out.push(char::REPLACEMENT_CHARACTER);
@@ -261,9 +312,13 @@ impl Parser<'_> {
         Ok(())
     }
 
-    fn enter(&self, depth: usize) -> Result<(), Error> {
-        if depth > MAX_DEPTH {
-            return Err(Error::TooDeep { limit: MAX_DEPTH });
+    /// Checks a container at `depth` against the rules' limit; `empty` says it has no items.
+    fn enter(&self, depth: usize, empty: bool) -> Result<(), Error> {
+        let counts = self.rules.empty_counts || !empty;
+        if counts && depth > self.rules.max_depth {
+            return Err(Error::TooDeep {
+                limit: self.rules.max_depth,
+            });
         }
         Ok(())
     }
@@ -286,12 +341,13 @@ impl Parser<'_> {
     }
 
     fn array(&mut self, depth: usize) -> Parsed<Value> {
-        self.enter(depth)?;
         self.pos += 1;
         let mut items = Vec::new();
         let mut unpaired = None;
         self.skip_whitespace();
-        if self.peek() == Some(b']') {
+        let empty = self.peek() == Some(b']');
+        self.enter(depth, empty)?;
+        if empty {
             self.pos += 1;
             return Ok((Value::Array(items), None));
         }
@@ -306,7 +362,6 @@ impl Parser<'_> {
     }
 
     fn object(&mut self, depth: usize) -> Parsed<Value> {
-        self.enter(depth)?;
         self.pos += 1;
         let mut object = Object::new();
         // Keys keep their surrogates: a repeated key is the same string, so it stays.
@@ -314,7 +369,9 @@ impl Parser<'_> {
         // One per entry, by index: a repeated key's new value replaces the old one's surrogates.
         let mut value_unpaired: Vec<Option<usize>> = Vec::new();
         self.skip_whitespace();
-        if self.peek() == Some(b'}') {
+        let empty = self.peek() == Some(b'}');
+        self.enter(depth, empty)?;
+        if empty {
             self.pos += 1;
             return Ok((Value::Object(object), None));
         }

@@ -170,3 +170,45 @@ fn reads_pythons_non_finite_literals() {
     assert_eq!(parse("-Infinity"), Ok(Value::Float(f64::NEG_INFINITY)));
     assert_eq!(parse("1e400"), Ok(Value::Float(f64::INFINITY)));
 }
+
+/// pydantic's reader counts only containers it descends into, and refuses any unpaired surrogate
+/// escape outright, even one a repeated key would discard.
+#[test]
+fn the_pydantic_reader_has_its_own_depth_and_surrogate_rules() {
+    use crate::pyjson::{PYDANTIC_READ_DEPTH, parse_pydantic};
+    let around_one = |n: usize| format!("{}1{}", "[".repeat(n), "]".repeat(n));
+    assert!(parse_pydantic(&around_one(PYDANTIC_READ_DEPTH)).is_ok());
+    assert_eq!(
+        parse_pydantic(&around_one(PYDANTIC_READ_DEPTH + 1)),
+        Err(Error::TooDeep {
+            limit: PYDANTIC_READ_DEPTH
+        })
+    );
+    assert!(parse_pydantic(&nested(PYDANTIC_READ_DEPTH + 1)).is_ok());
+    assert!(parse_pydantic(&nested(PYDANTIC_READ_DEPTH + 2)).is_err());
+    let u = |code: &str| ["\\", "u", code].concat();
+    let replaced = format!(r#"{{"a":"{}","a":1}}"#, u("d800"));
+    assert!(
+        parse(&replaced).is_ok(),
+        "json.loads drops it with the replaced value"
+    );
+    assert_eq!(
+        parse_pydantic(&replaced),
+        Err(Error::UnpairedSurrogate { offset: 6 })
+    );
+}
+
+/// pydantic refuses a number whose integer part passes 4300 digits even when a fraction or an
+/// exponent follows; `json.loads` limits integers only.
+#[test]
+fn the_pydantic_reader_limits_a_floats_integer_part() {
+    use crate::pyjson::parse_pydantic;
+    let huge = format!("1{}e-700000", "0".repeat(700_000));
+    assert_eq!(parse(&huge), Ok(Value::Float(1.0)));
+    assert!(matches!(
+        parse_pydantic(&huge),
+        Err(Error::IntTooLong { .. })
+    ));
+    let at_limit = format!("{}.5", "1".repeat(MAX_INT_DIGITS));
+    assert!(parse_pydantic(&at_limit).is_ok());
+}

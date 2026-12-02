@@ -10,20 +10,27 @@
 //!   value, as a Python dict does.
 
 mod float;
+pub mod lax;
 mod number;
 mod parse;
 mod write;
 
 pub use float::{float_repr, pydantic_float};
-pub use parse::parse;
+pub use parse::{parse, parse_pydantic};
 pub(crate) use write::canonical;
-pub use write::{PYDANTIC_MAX_DEPTH, dumps, dumps_indented, pydantic_json, pydantic_json_indented};
+pub use write::{
+    PYDANTIC_WRITE_DEPTH, dumps, dumps_indented, pydantic_json, pydantic_json_indented,
+};
 
 /// How deeply arrays and objects may nest. Python accepts deeper documents (9997 levels on
 /// 3.12), but the parser recurses: 512 levels fit a 2 MiB thread stack even in a debug build
 /// (tested), and no harness record nests near it. Recorded as the one known divergence in
 /// `tests/reference/provenance.json`.
 pub const MAX_DEPTH: usize = 512;
+
+/// The deepest document pydantic's reader accepts, counting only containers with items (pydantic
+/// 2.14.4: 200 arrays around `1` read, 201 do not; 201 nested empty arrays read).
+pub const PYDANTIC_READ_DEPTH: usize = 200;
 
 /// The most digits an integer may have: Python's default `int` string-conversion limit.
 pub const MAX_INT_DIGITS: usize = 4300;

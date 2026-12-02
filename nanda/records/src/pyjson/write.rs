@@ -11,7 +11,7 @@
 //! All five escape `"`, `\` and C0 controls the same way (short forms where JSON has them, else
 //! lowercase `\u00XX`); `ensure_ascii` additionally escapes everything outside printable ASCII,
 //! astral characters as surrogate pairs. The pydantic writers also refuse what pydantic refuses
-//! to write: values nested more than [`PYDANTIC_MAX_DEPTH`] deep.
+//! to write: values nested more than [`PYDANTIC_WRITE_DEPTH`] deep.
 
 use std::fmt::Write as _;
 
@@ -21,7 +21,7 @@ use crate::Error;
 /// The most values pydantic writes along any path from the root, the innermost one included
 /// (pydantic 2.14.4: 254 arrays around `1` write, 255 raise "Maximum serialization depth
 /// exceeded").
-pub const PYDANTIC_MAX_DEPTH: usize = 255;
+pub const PYDANTIC_WRITE_DEPTH: usize = 255;
 
 #[derive(Clone, Copy)]
 struct Format {
@@ -89,27 +89,27 @@ pub fn dumps_indented(value: &Value) -> String {
 }
 
 /// pydantic's `dump_json()`: how the harness writes `events.jsonl`. Refuses, as pydantic does,
-/// values nested deeper than [`PYDANTIC_MAX_DEPTH`].
+/// values nested deeper than [`PYDANTIC_WRITE_DEPTH`].
 pub fn pydantic_json(value: &Value) -> Result<String, Error> {
     within_pydantic_depth(value)?;
     Ok(render(value, PYDANTIC))
 }
 
 /// pydantic's `dump_json(indent=2)`: how the harness writes `profile.json`, `run.json` and
-/// `result.json`. Refuses, as pydantic does, values nested deeper than [`PYDANTIC_MAX_DEPTH`].
+/// `result.json`. Refuses, as pydantic does, values nested deeper than [`PYDANTIC_WRITE_DEPTH`].
 pub fn pydantic_json_indented(value: &Value) -> Result<String, Error> {
     within_pydantic_depth(value)?;
     Ok(render(value, PYDANTIC_INDENTED))
 }
 
-/// Checks the longest root-to-leaf path holds at most [`PYDANTIC_MAX_DEPTH`] values. Iterative,
+/// Checks the longest root-to-leaf path holds at most [`PYDANTIC_WRITE_DEPTH`] values. Iterative,
 /// so the check itself never recurses.
 fn within_pydantic_depth(value: &Value) -> Result<(), Error> {
     let mut stack = vec![(value, 1_usize)];
     while let Some((value, depth)) = stack.pop() {
-        if depth > PYDANTIC_MAX_DEPTH {
+        if depth > PYDANTIC_WRITE_DEPTH {
             return Err(Error::TooDeepToWrite {
-                limit: PYDANTIC_MAX_DEPTH,
+                limit: PYDANTIC_WRITE_DEPTH,
             });
         }
         match value {
@@ -220,7 +220,8 @@ fn write_str(s: &str, ensure_ascii: bool, out: &mut String) {
 mod tests {
     use super::super::parse;
     use super::{
-        PYDANTIC_MAX_DEPTH, canonical, dumps, dumps_indented, pydantic_json, pydantic_json_indented,
+        PYDANTIC_WRITE_DEPTH, canonical, dumps, dumps_indented, pydantic_json,
+        pydantic_json_indented,
     };
     use crate::Error;
 
@@ -298,7 +299,7 @@ mod tests {
         let objects_around_one =
             |n: usize| value(&format!("{}1{}", r#"{"a":"#.repeat(n), "}".repeat(n)));
         let too_deep = Err(Error::TooDeepToWrite {
-            limit: PYDANTIC_MAX_DEPTH,
+            limit: PYDANTIC_WRITE_DEPTH,
         });
         for write in [pydantic_json, pydantic_json_indented] {
             assert!(write(&arrays_around_one(254)).is_ok());
