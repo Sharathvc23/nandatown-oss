@@ -19,22 +19,31 @@ use crate::pyjson::{self, Int, Object, Value, lax};
 /// A JSON object in insertion order with values of one type, as pydantic keeps a `dict[str, T]`.
 pub type Map<V> = indexmap::IndexMap<String, V>;
 
+mod sealed {
+    use crate::Error;
+    use crate::pyjson::Value;
+
+    /// Validating an already decoded value. Sealed, so a record is only ever read through
+    /// [`super::Record::from_json`], with pydantic's own reader: a value decoded by `json.loads`
+    /// rules would skip pydantic's depth, number and duplicate-key rules.
+    pub trait FromValue: Sized {
+        fn from_value(value: &Value) -> Result<Self, Error>;
+    }
+}
+
+pub(crate) use sealed::FromValue;
+
 /// One of the harness's record models.
-pub trait Record: Sized {
+pub trait Record: sealed::FromValue {
     /// The model's name in `records.py`.
     const MODEL: &'static str;
-
-    /// Validates a decoded JSON value as pydantic validates the model.
-    fn from_value(value: &Value) -> Result<Self, Error>;
 
     /// The record as pydantic dumps it: fields in declaration order.
     fn to_value(&self) -> Value;
 
     /// The values the model types as `Any`. pydantic checks each against its write limit on its
-    /// own, not the record as a whole.
-    fn any_values(&self) -> Vec<&Value> {
-        Vec::new()
-    }
+    /// own, not the record as a whole. Required, so a new model cannot skip the check by default.
+    fn any_values(&self) -> Vec<&Value>;
 
     /// `Model.model_validate_json(text)`.
     fn from_json(text: &str) -> Result<Self, Error> {
@@ -214,18 +223,19 @@ impl<'a> Fields<'a> {
         }
     }
 
-    /// A `dict[str, str]` field.
+    /// A `dict[str, str]` field. pydantic validates every pair as written, in document order,
+    /// even one a later duplicate key overwrites; the dict keeps the first position and the last
+    /// value.
     pub(crate) fn str_map(&self, name: &str, has_default: bool) -> Result<Map<String>, Error> {
         let Some(object) = self.object_field(name, has_default)? else {
             return Ok(Map::new());
         };
-        object
-            .iter()
-            .map(|(key, value)| {
-                let text = self.convert(&format!("{name}.{key}"), value, lax::string)?;
-                Ok((key.clone(), text))
-            })
-            .collect()
+        let mut map = Map::new();
+        for (key, value) in object.members_as_written() {
+            let text = self.convert(&format!("{name}.{key}"), value, lax::string)?;
+            map.insert(key.clone(), text);
+        }
+        Ok(map)
     }
 
     /// A `dict[str, list[str]]` field.
@@ -233,10 +243,11 @@ impl<'a> Fields<'a> {
         let Some(object) = self.object_field(name, false)? else {
             return Ok(Map::new());
         };
-        object
-            .iter()
-            .map(|(key, value)| Ok((key.clone(), self.strings(&format!("{name}.{key}"), value)?)))
-            .collect()
+        let mut map = Map::new();
+        for (key, value) in object.members_as_written() {
+            map.insert(key.clone(), self.strings(&format!("{name}.{key}"), value)?);
+        }
+        Ok(map)
     }
 
     /// A `dict[str, Any]` field.

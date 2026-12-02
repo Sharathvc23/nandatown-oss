@@ -1,6 +1,6 @@
 //! What a run concluded: releases, evidence records, stage results and the evaluator's verdict.
 
-use super::{Fields, Record, literal, object, text, texts};
+use super::{Fields, FromValue, Record, literal, object, text, texts};
 use crate::Error;
 use crate::pyjson::Value;
 
@@ -55,9 +55,7 @@ pub struct ReleaseRef {
     pub content_fingerprint: String,
 }
 
-impl Record for ReleaseRef {
-    const MODEL: &'static str = "ReleaseRef";
-
+impl FromValue for ReleaseRef {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -67,6 +65,10 @@ impl Record for ReleaseRef {
             content_fingerprint: f.string("content_fingerprint")?,
         })
     }
+}
+
+impl Record for ReleaseRef {
+    const MODEL: &'static str = "ReleaseRef";
 
     fn to_value(&self) -> Value {
         object([
@@ -75,6 +77,10 @@ impl Record for ReleaseRef {
             ("version", text(&self.version)),
             ("content_fingerprint", text(&self.content_fingerprint)),
         ])
+    }
+
+    fn any_values(&self) -> Vec<&Value> {
+        Vec::new()
     }
 }
 
@@ -92,9 +98,7 @@ pub struct EvidenceRecord {
     pub evidence: Vec<String>,
 }
 
-impl Record for EvidenceRecord {
-    const MODEL: &'static str = "EvidenceRecord";
-
+impl FromValue for EvidenceRecord {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -108,6 +112,10 @@ impl Record for EvidenceRecord {
             evidence: f.str_list("evidence", true)?,
         })
     }
+}
+
+impl Record for EvidenceRecord {
+    const MODEL: &'static str = "EvidenceRecord";
 
     fn to_value(&self) -> Value {
         object([
@@ -120,6 +128,10 @@ impl Record for EvidenceRecord {
             ("at", Value::Float(self.at)),
             ("evidence", texts(&self.evidence)),
         ])
+    }
+
+    fn any_values(&self) -> Vec<&Value> {
+        Vec::new()
     }
 }
 
@@ -134,9 +146,7 @@ pub struct StageResult {
     pub note: String,
 }
 
-impl Record for StageResult {
-    const MODEL: &'static str = "StageResult";
-
+impl FromValue for StageResult {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -146,6 +156,10 @@ impl Record for StageResult {
             note: f.string_or("note", "")?,
         })
     }
+}
+
+impl Record for StageResult {
+    const MODEL: &'static str = "StageResult";
 
     fn to_value(&self) -> Value {
         object([
@@ -154,6 +168,10 @@ impl Record for StageResult {
             ("evidence", texts(&self.evidence)),
             ("note", text(&self.note)),
         ])
+    }
+
+    fn any_values(&self) -> Vec<&Value> {
+        Vec::new()
     }
 }
 
@@ -167,9 +185,7 @@ pub struct EvidenceResult {
     pub evaluated_at: f64,
 }
 
-impl Record for EvidenceResult {
-    const MODEL: &'static str = "EvidenceResult";
-
+impl FromValue for EvidenceResult {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -180,6 +196,10 @@ impl Record for EvidenceResult {
             evaluated_at: f.float("evaluated_at")?,
         })
     }
+}
+
+impl Record for EvidenceResult {
+    const MODEL: &'static str = "EvidenceResult";
 
     fn to_value(&self) -> Value {
         object([
@@ -192,5 +212,9 @@ impl Record for EvidenceResult {
             ("verdict", text(self.verdict.as_str())),
             ("evaluated_at", Value::Float(self.evaluated_at)),
         ])
+    }
+
+    fn any_values(&self) -> Vec<&Value> {
+        Vec::new()
     }
 }

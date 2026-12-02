@@ -1,6 +1,6 @@
 //! The Track's test profile: the recipe a run follows.
 
-use super::{Fields, Map, Record, literal, object, str_list_map, str_map, text};
+use super::{Fields, FromValue, Map, Record, literal, object, str_list_map, str_map, text};
 use crate::Error;
 use crate::pyjson::{Int, Value};
 
@@ -34,9 +34,7 @@ pub struct QuoteTask {
     pub expected_total_cents: Int,
 }
 
-impl Record for QuoteTask {
-    const MODEL: &'static str = "QuoteTask";
-
+impl FromValue for QuoteTask {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -47,6 +45,10 @@ impl Record for QuoteTask {
             expected_total_cents: f.int("expected_total_cents")?,
         })
     }
+}
+
+impl Record for QuoteTask {
+    const MODEL: &'static str = "QuoteTask";
 
     fn to_value(&self) -> Value {
         object([
@@ -62,6 +64,10 @@ impl Record for QuoteTask {
                 Value::Int(self.expected_total_cents.clone()),
             ),
         ])
+    }
+
+    fn any_values(&self) -> Vec<&Value> {
+        Vec::new()
     }
 }
 
@@ -79,9 +85,7 @@ pub struct TestProfile {
     pub runtimes: Map<String>,
 }
 
-impl Record for TestProfile {
-    const MODEL: &'static str = "TestProfile";
-
+impl FromValue for TestProfile {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -95,6 +99,10 @@ impl Record for TestProfile {
             runtimes: f.str_map("runtimes", true)?,
         })
     }
+}
+
+impl Record for TestProfile {
+    const MODEL: &'static str = "TestProfile";
 
     fn to_value(&self) -> Value {
         object([
@@ -107,5 +115,9 @@ impl Record for TestProfile {
             ("evaluator", text(&self.evaluator)),
             ("runtimes", str_map(&self.runtimes)),
         ])
+    }
+
+    fn any_values(&self) -> Vec<&Value> {
+        Vec::new()
     }
 }

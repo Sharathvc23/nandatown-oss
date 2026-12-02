@@ -212,3 +212,39 @@ fn the_pydantic_reader_limits_a_floats_integer_part() {
     let at_limit = format!("{}.5", "1".repeat(MAX_INT_DIGITS));
     assert!(parse_pydantic(&at_limit).is_ok());
 }
+
+/// pydantic validates every pair of a typed dict as the document wrote it, so its reader keeps an
+/// object's overwritten members; `json.loads` drops them, as a dict does.
+#[test]
+fn the_pydantic_reader_keeps_members_a_repeated_key_overwrote() {
+    use crate::pyjson::parse_pydantic;
+    let text = r#"{"a":1,"b":2,"a":3}"#;
+    let as_written = |value: Value| -> Vec<(String, String)> {
+        let Value::Object(object) = value else {
+            panic!("expected an object");
+        };
+        object
+            .members_as_written()
+            .into_iter()
+            .map(|(k, v)| (k.clone(), format!("{v:?}")))
+            .collect()
+    };
+    let one = |n: i64| format!("{:?}", Value::Int(Int::from(n)));
+    assert_eq!(
+        as_written(parse_pydantic(text).expect("valid")),
+        [
+            ("a".into(), one(1)),
+            ("b".into(), one(2)),
+            ("a".into(), one(3))
+        ]
+    );
+    assert_eq!(
+        as_written(parse(text).expect("valid")),
+        [("a".into(), one(3)), ("b".into(), one(2))]
+    );
+    assert_eq!(
+        parse_pydantic(text),
+        parse(text),
+        "equality compares members only"
+    );
+}

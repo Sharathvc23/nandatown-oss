@@ -12,10 +12,12 @@
 mod float;
 pub mod lax;
 mod number;
+mod object;
 mod parse;
 mod write;
 
 pub use float::{float_repr, pydantic_float};
+pub use object::Object;
 pub use parse::{parse, parse_pydantic};
 pub use write::{
     PYDANTIC_WRITE_DEPTH, dumps, dumps_indented, pydantic_json, pydantic_json_indented,
@@ -34,9 +36,6 @@ pub const PYDANTIC_READ_DEPTH: usize = 200;
 
 /// The most digits an integer may have: Python's default `int` string-conversion limit.
 pub const MAX_INT_DIGITS: usize = 4300;
-
-/// A JSON object in insertion order.
-pub type Object = indexmap::IndexMap<String, Value>;
 
 /// A decoded JSON value.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,6 +73,15 @@ impl From<i64> for Int {
     }
 }
 
+impl TryFrom<&Int> for i64 {
+    type Error = std::num::ParseIntError;
+
+    /// The integer as an `i64`, when it fits.
+    fn try_from(n: &Int) -> Result<Self, Self::Error> {
+        n.0.parse()
+    }
+}
+
 impl From<u64> for Int {
     fn from(n: u64) -> Self {
         Self(n.to_string())
@@ -83,5 +91,17 @@ impl From<u64> for Int {
 impl std::fmt::Display for Int {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Int;
+
+    #[test]
+    fn an_int_converts_to_i64_when_it_fits() {
+        assert_eq!(i64::try_from(&Int::from(-7_i64)), Ok(-7));
+        let big = Int::from(u64::MAX);
+        assert!(i64::try_from(&big).is_err());
     }
 }

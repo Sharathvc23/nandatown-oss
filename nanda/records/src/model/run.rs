@@ -1,6 +1,8 @@
 //! A run and what happened in it: the attempt, its intents, its events and its messages.
 
-use super::{Fields, Map, Record, any_map, object, optional_float, optional_text, str_map, text};
+use super::{
+    Fields, FromValue, Map, Record, any_map, object, optional_float, optional_text, str_map, text,
+};
 use crate::Error;
 use crate::pyjson::{Object, Value};
 
@@ -17,9 +19,7 @@ pub struct RunRecord {
     pub config: Object,
 }
 
-impl Record for RunRecord {
-    const MODEL: &'static str = "RunRecord";
-
+impl FromValue for RunRecord {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -32,6 +32,10 @@ impl Record for RunRecord {
             config: f.any_map("config", true)?,
         })
     }
+}
+
+impl Record for RunRecord {
+    const MODEL: &'static str = "RunRecord";
 
     fn to_value(&self) -> Value {
         let participants = self.participants.iter().map(any_map).collect();
@@ -63,9 +67,7 @@ pub struct Intent {
     pub payload: Object,
 }
 
-impl Record for Intent {
-    const MODEL: &'static str = "Intent";
-
+impl FromValue for Intent {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -77,6 +79,10 @@ impl Record for Intent {
             payload: f.any_map("payload", false)?,
         })
     }
+}
+
+impl Record for Intent {
+    const MODEL: &'static str = "Intent";
 
     fn to_value(&self) -> Value {
         object([
@@ -107,9 +113,7 @@ pub struct TownEvent {
     pub detail: Object,
 }
 
-impl Record for TownEvent {
-    const MODEL: &'static str = "TownEvent";
-
+impl FromValue for TownEvent {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -122,6 +126,10 @@ impl Record for TownEvent {
             detail: f.any_map("detail", true)?,
         })
     }
+}
+
+impl Record for TownEvent {
+    const MODEL: &'static str = "TownEvent";
 
     fn to_value(&self) -> Value {
         object([
@@ -155,9 +163,7 @@ pub struct AgentMessage {
     pub expires_at: Option<f64>,
 }
 
-impl Record for AgentMessage {
-    const MODEL: &'static str = "AgentMessage";
-
+impl FromValue for AgentMessage {
     fn from_value(value: &Value) -> Result<Self, Error> {
         let f = Fields::of(Self::MODEL, value)?;
         Ok(Self {
@@ -171,6 +177,10 @@ impl Record for AgentMessage {
             expires_at: f.optional_float("expires_at")?,
         })
     }
+}
+
+impl Record for AgentMessage {
+    const MODEL: &'static str = "AgentMessage";
 
     fn to_value(&self) -> Value {
         object([
