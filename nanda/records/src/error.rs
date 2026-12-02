@@ -16,7 +16,7 @@ pub enum Error {
     #[error("JSON nests deeper than {limit} levels")]
     TooDeep { limit: usize },
 
-    /// pydantic refuses to write values nested this deep ([`crate::pyjson::PYDANTIC_MAX_DEPTH`]
+    /// pydantic refuses to write values nested this deep ([`crate::pyjson::PYDANTIC_WRITE_DEPTH`]
     /// values along one root-to-leaf path, the leaf included); `json.dumps` has no such limit.
     #[error("pydantic writes at most {limit} nested values along a path")]
     TooDeepToWrite { limit: usize },

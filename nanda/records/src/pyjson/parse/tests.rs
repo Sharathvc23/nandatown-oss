@@ -170,3 +170,30 @@ fn reads_pythons_non_finite_literals() {
     assert_eq!(parse("-Infinity"), Ok(Value::Float(f64::NEG_INFINITY)));
     assert_eq!(parse("1e400"), Ok(Value::Float(f64::INFINITY)));
 }
+
+/// pydantic's reader counts only containers it descends into, and refuses any unpaired surrogate
+/// escape outright, even one a repeated key would discard.
+#[test]
+fn the_pydantic_reader_has_its_own_depth_and_surrogate_rules() {
+    use crate::pyjson::{PYDANTIC_READ_DEPTH, parse_pydantic};
+    let around_one = |n: usize| format!("{}1{}", "[".repeat(n), "]".repeat(n));
+    assert!(parse_pydantic(&around_one(PYDANTIC_READ_DEPTH)).is_ok());
+    assert_eq!(
+        parse_pydantic(&around_one(PYDANTIC_READ_DEPTH + 1)),
+        Err(Error::TooDeep {
+            limit: PYDANTIC_READ_DEPTH
+        })
+    );
+    assert!(parse_pydantic(&nested(PYDANTIC_READ_DEPTH + 1)).is_ok());
+    assert!(parse_pydantic(&nested(PYDANTIC_READ_DEPTH + 2)).is_err());
+    let u = |code: &str| ["\\", "u", code].concat();
+    let replaced = format!(r#"{{"a":"{}","a":1}}"#, u("d800"));
+    assert!(
+        parse(&replaced).is_ok(),
+        "json.loads drops it with the replaced value"
+    );
+    assert_eq!(
+        parse_pydantic(&replaced),
+        Err(Error::UnpairedSurrogate { offset: 6 })
+    );
+}
