@@ -227,4 +227,43 @@ mod tests {
         assert_eq!((&object).into_iter().count(), 2);
         assert_eq!(object.members_as_written().len(), 2);
     }
+
+    /// Every value exists once in the tree: the members as written refer to the members, never
+    /// to copies. Copies would double at every level of nested repeated keys.
+    #[test]
+    fn members_as_written_share_the_members_values() {
+        let Ok(Value::Object(object)) =
+            crate::pyjson::parse_pydantic(r#"{"a":{"b":1},"c":2,"a":{"d":3}}"#)
+        else {
+            panic!("expected an object");
+        };
+        let written = object.members_as_written();
+        assert_eq!(
+            written.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+            ["a", "c", "a"]
+        );
+        let current = object.get("a").expect("a member");
+        assert!(
+            std::ptr::eq(written[2].1, current),
+            "the current value, not a copy of it"
+        );
+    }
+
+    /// Editing an object after reading it drops the record of how it was written, which no
+    /// longer describes it.
+    #[test]
+    fn inserting_forgets_how_the_object_was_written() {
+        let Ok(Value::Object(mut object)) = crate::pyjson::parse_pydantic(r#"{"a":1,"a":2}"#)
+        else {
+            panic!("expected an object");
+        };
+        assert_eq!(object.members_as_written().len(), 2);
+        object.insert("b".into(), Value::Null);
+        let keys: Vec<_> = object
+            .members_as_written()
+            .into_iter()
+            .map(|(k, _)| k.clone())
+            .collect();
+        assert_eq!(keys, ["a", "b"]);
+    }
 }

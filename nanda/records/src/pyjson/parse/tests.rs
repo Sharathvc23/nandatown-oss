@@ -248,3 +248,20 @@ fn the_pydantic_reader_keeps_members_a_repeated_key_overwrote() {
         "equality compares members only"
     );
 }
+
+/// A repeated key at every level of nesting must cost linear time and memory: each level of
+/// `{"x":0,"x":...}` once doubled the work (22 levels, 680 bytes, took 14 s and 2.6 GiB).
+#[test]
+fn nested_repeated_keys_read_in_linear_time() {
+    use crate::pyjson::{PYDANTIC_READ_DEPTH, parse_pydantic};
+    let depth = PYDANTIC_READ_DEPTH - 1;
+    let text = format!("{}1{}", r#"{"x":0,"x":"#.repeat(depth), "}".repeat(depth));
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(parse_pydantic(&text).is_ok()));
+    let parsed = finished.recv_timeout(std::time::Duration::from_secs(10));
+    assert_eq!(
+        parsed,
+        Ok(true),
+        "{depth} nested repeated keys must read promptly"
+    );
+}
