@@ -12,35 +12,208 @@
   },
   "recorded_on": "2026-12-01",
   "files": {
+    "bundles/credential-url-path-bundle.provenance.json": {
+      "sha256": "2e961724f1cbe01863205efd91fdff0018bd0b1ad1cef73d46d2d77b138d8dad",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle.provenance.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/credential-url-path-bundle/attestation.json": {
+      "sha256": "337af502ec36a6a5cad8e390937431fd8f1e3d1abd1d1560050c9a7657b6edc4",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle/attestation.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/credential-url-path-bundle/events.jsonl": {
+      "sha256": "eb62df697bbbf604bc35efbc685804b1c15852dee2383b87d66676bd1033daa2",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle/events.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/credential-url-path-bundle/intents.jsonl": {
+      "sha256": "a2f0f413de4ffd96136d31dd7aa229c6f015c83abbf19e932b02b84e64fa1ff3",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle/intents.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/credential-url-path-bundle/manifest.json": {
+      "sha256": "beaa20151bd9122d26bdc5272ff094b85120089de4ec5ded58025287de50688b",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle/manifest.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/credential-url-path-bundle/profile.json": {
+      "sha256": "050c9847e35da9b61275174efa53d6bc6f77044e7a2487adce84f04c50dfbd69",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle/profile.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/credential-url-path-bundle/result.json": {
+      "sha256": "aa0b6657decd223beae524a94f5ab1208164aa5dd917b6330d887b8d4c0a54b1",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle/result.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/credential-url-path-bundle/run.json": {
+      "sha256": "23e0b0f6103359966d27d2edf1e28368d6098d1d614ecfa68fc5cc5dc05095d4",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/credential-url-path-bundle/run.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/historical-lab-0.2.0-voting.provenance.json": {
+      "sha256": "3ae40ebefb4ebc8f3e380ba3b2abad129de65391ee875bf3614b12a9e26a3d98",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/historical-lab-0.2.0-voting.provenance.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/historical-lab-0.2.0-voting/events.jsonl": {
+      "sha256": "ac530e2fccd600d48c17b8caf80b21a3f749e4b7a98ab3bcc1726f143434cc90",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/historical-lab-0.2.0-voting/events.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/historical-lab-0.2.0-voting/intents.jsonl": {
+      "sha256": "11ecde4fcefab9fb319840ac00cbeee2fb9039c77be12b42d2f630e75a9490f3",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/historical-lab-0.2.0-voting/intents.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/historical-lab-0.2.0-voting/manifest.json": {
+      "sha256": "42a0e1a4f106090adefcaa687886c150f4b1c7fe99a4f0d055a6f88fe52cae5e",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/historical-lab-0.2.0-voting/manifest.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/historical-lab-0.2.0-voting/profile.json": {
+      "sha256": "d113ac03de0f6264bf0d31529684ea94ec09ca852fc393ad03c4a77b6c398614",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/historical-lab-0.2.0-voting/profile.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/historical-lab-0.2.0-voting/result.json": {
+      "sha256": "be97776db8b06ec53ab1c102909e89aba3cf996c3e1129b129a7f29c30302182",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/historical-lab-0.2.0-voting/result.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/historical-lab-0.2.0-voting/run.json": {
+      "sha256": "d44af930785a52fb7563f526c198812e949a96ed6e4c33eb07d1a5e14cc11a41",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/historical-lab-0.2.0-voting/run.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/provenance.json": {
+      "sha256": "d0d7052729fa1ce5bb550271c449c3ce00465f092bef19a5635b57ef6b5d91af",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/provenance.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-clean/events.jsonl": {
+      "sha256": "fa0378ad63b24e407a785828a829c58abf3032f0cf8e9c908da682b92130b988",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-clean/events.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-clean/intents.jsonl": {
+      "sha256": "d97ef13dc7efaae6bf425b1c1442a133cf0272bf45f2043693ff513ed3448d90",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-clean/intents.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-clean/manifest.json": {
+      "sha256": "6688ac88c4ea211576e95594bb19650f2a400e8e6c0b411151721fe4e756772c",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-clean/manifest.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-clean/profile.json": {
+      "sha256": "03b652989982a5de3f305109ee0fab004b2c9245b554b96d698dab885c4ca09c",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-clean/profile.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-clean/result.json": {
+      "sha256": "5629fe5f3e794cfe930f6375d752f13b53f3bb173c4cf45fa8b3f3fb667b1ba8",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-clean/result.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-clean/run.json": {
+      "sha256": "6ea56ce88278d8918374ae8cac18e663693308e8a0a6a3b791f139f2a2a19cf8",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-clean/run.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-duplicate-delivery-failing/events.jsonl": {
+      "sha256": "6fecdc84e8312eb2a94ad467de7076a8bda4b262e3f9531cd54b6bfc20ba97db",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-duplicate-delivery-failing/events.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-duplicate-delivery-failing/intents.jsonl": {
+      "sha256": "00c494118044533ae6d6e138621981c21e307122e440fb906054c15c0b4a15e1",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-duplicate-delivery-failing/intents.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-duplicate-delivery-failing/manifest.json": {
+      "sha256": "38527d3ddd158ab9f0c1dd788c8c5c0c9297ecde729ba77308222fdf21ec0e56",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-duplicate-delivery-failing/manifest.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-duplicate-delivery-failing/profile.json": {
+      "sha256": "917311f5b75631a13ce3b833d9133cff574689a9901dec5de685297d60a98d45",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-duplicate-delivery-failing/profile.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-duplicate-delivery-failing/result.json": {
+      "sha256": "4abc645df6d8ad4d8eaa25d8694625f0d2cf6157cea98ce4a3a774dcd3152b45",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-duplicate-delivery-failing/result.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0-early/quote-duplicate-delivery-failing/run.json": {
+      "sha256": "8f5d55e4f409b81abc20653765d4c3ce08b44202894c1a9ef2075f3ca5ff4481",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0-early/quote-duplicate-delivery-failing/run.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-dupresp/attestation.json": {
+      "sha256": "28a52481fc9e9e6403ce39a273eb67358dbb979337ced0340052da981cb45b4a",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-dupresp/attestation.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-dupresp/events.jsonl": {
+      "sha256": "d5cb5bde3c672f10737e2ebbd68908182b2e0ed6c7d7e9a3c3844d4bcdb11659",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-dupresp/events.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-dupresp/intents.jsonl": {
+      "sha256": "6e0bef801b716793668795d679160c5de61d5237270f10b22bf5d76f2c9d100d",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-dupresp/intents.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-dupresp/manifest.json": {
+      "sha256": "492b52bdf52c5a18236745a3ce2ff57d24916841fa8f3e019ac6fb6b7fb176da",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-dupresp/manifest.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-dupresp/profile.json": {
+      "sha256": "03b652989982a5de3f305109ee0fab004b2c9245b554b96d698dab885c4ca09c",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-dupresp/profile.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-dupresp/result.json": {
+      "sha256": "bd447099b7b9d6084b9f27e9fc1d2a155c9cba1c89704ee905abb0a43f439131",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-dupresp/result.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-dupresp/run.json": {
+      "sha256": "e4549d6a8481d04ed163ba65ca6177e0e0799d43df0d30694265322780d40a77",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-dupresp/run.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-stock/attestation.json": {
+      "sha256": "f25273a219dd0671721eb443b92582d4cad87a60ff5e47151dcf1a7c2f021430",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-stock/attestation.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-stock/events.jsonl": {
+      "sha256": "6b89e8b8ea0388c26431e203f129bd428105b1bfc68c2cd5282b41c9c72bfe0e",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-stock/events.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-stock/intents.jsonl": {
+      "sha256": "96be781d13a227e4199c6279784de807df40cae30472d0a1fea7b39e71ae55b0",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-stock/intents.jsonl at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-stock/manifest.json": {
+      "sha256": "e1d0c18dd24be24fa2282c480966bc64b2ee9078fa1bdc3be9f258bb45e9d09a",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-stock/manifest.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-stock/profile.json": {
+      "sha256": "03b652989982a5de3f305109ee0fab004b2c9245b554b96d698dab885c4ca09c",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-stock/profile.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-stock/result.json": {
+      "sha256": "8672773331ad17fb1eb66d33a2a9f85209d57eccdf8045c08d99b9aa56c50815",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-stock/result.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
+    "bundles/track-0.2.0/quote-clean-stock/run.json": {
+      "sha256": "91b86fd51cbea277a3c9f8d2c5620a7a1e065fe8846ecd0d1511780ceae12f52",
+      "how": "Copied byte for byte from projnanda/nandatown tests/fixtures/track-0.2.0/quote-clean-stock/run.json at the baseline commit; the bundle's own provenance file says how the harness produced it."
+    },
     "canonical.jsonl": {
       "sha256": "176e59d85e697774644762bb1368811858b5da1930f2f3192cfa617099036622",
       "how": "Each line's `input` is passed to json.loads, then to nandatown.records.canonical_json and nandatown.records.fingerprint. A line with `error` names the stage that raised: `decode` (json.loads raised ValueError or RecursionError) or `encode` (fingerprint raised UnicodeEncodeError on an unpaired surrogate).",
       "inputs": "Hand-picked edge cases: scalars, number forms, escapes, unpaired surrogates, key ordering, duplicate keys, nesting and malformed documents. Lines 125-146 were appended on the same day after code review: duplicate keys replacing values that hold unpaired surrogates, and exponents far outside the binary64 range. Lines 1-124 are unchanged."
     },
-    "floats.jsonl": {
-      "sha256": "3c6e816e8db3b6b2a75184e50600501ceb68e1712e326fee868e61b704d9d8b7",
-      "how": "Each line's `bits` (IEEE 754 binary64, big-endian hex) is unpacked to a Python float and passed to json.dumps; `repr` is the result.",
-      "inputs": "Edge values, the powers of ten 1e-30..1e30 with both neighbours and negations, 3000 random non-NaN bit patterns and 3000 random decimals rounded to 0-8 places, both from random.Random(20261201)."
+    "coercions.jsonl": {
+      "sha256": "c134c07a63d30a0f3820e9f7ba9956749383bf7c91df11da40717d42f591b1db",
+      "how": "Each line's `input` (JSON text) is passed to pydantic.TypeAdapter(T).validate_json for its `type` T: int, float, str, or typing.Any for whole documents. `ok` says whether pydantic accepted it, `written` is TypeAdapter(T).dump_json of the result decoded as UTF-8, and `errors` lists pydantic's error types for a rejection. This is the reading behind model_validate_json, which the harness uses to load run.json, result.json, profile.json and every line of intents.jsonl and events.jsonl.",
+      "inputs": "Number spellings as JSON strings (whitespace including U+00A0 and U+2003, signs, underscores, leading zeros, zero and non-zero fractions, exponents, inf and nan spellings, Arabic-Indic and full-width digits, 4300 and 4301 significant digits) and JSON values (floats on the int range boundary of +-2**63, integers past the binary64 range, booleans, null, containers), each read as int, float and str; and, read as Any, every canonical.jsonl input plus documents at pydantic's nesting limit (200 non-empty containers). Re-recorded on 2026-12-02 after code review to add pydantic-core's leading-zero handling of int strings (\"0-5\" reads as -5, \"0__2\" as 2), strings past 4300 digits for each error type, and number tokens whose integer part passes 4300 digits (refused by pydantic's reader even with a fraction or exponent)."
     },
     "float_ties.jsonl": {
       "sha256": "fad58bdd0e038226c162f3819b38c55e69757c0a7d2207fc361ab0a676cc2b7c",
       "how": "As floats.jsonl. Every value is a tie: a second digit string as short as repr(x) reads back as x and is exactly as close to it (checked with decimal.Decimal), so repr's choice of the even last digit decides the bytes.",
       "inputs": "Tie values found in: all powers of two (1), 2**50 + k/4 for k in 1..4095 (first 400), 4,000,000 draws of random.Random(20261201).uniform(1.6e9, 1.9e9) shaped like time.time() (143), and two values from code review (2). 546 in all."
     },
-    "writers.jsonl": {
-      "sha256": "ad6def3f29925e43e064fa2a3843b48d411b5f1f8cd7fd44c931f7ba58216292",
-      "how": "Each line's `input` is passed to json.loads, and the value is then written four ways: `dumps` = json.dumps(v), `dumps_indent` = json.dumps(v, indent=2), `pydantic` = pydantic.TypeAdapter(typing.Any).dump_json(v) and `pydantic_indent` = the same with indent=2, both decoded as UTF-8. These are the writers behind intents.jsonl, manifest.json/attestation.json, events.jsonl and profile/run/result.json.",
-      "inputs": "Every canonical.jsonl input that decodes, encodes and nests at most 512 deep (101), plus 11 documents built for the writers: every escape kind (C0 controls, DEL, U+0085, U+2028/9, U+FFFF, astral characters), empty and nested containers, insertion-ordered keys, non-finite floats and integers beyond 64 bits."
+    "floats.jsonl": {
+      "sha256": "3c6e816e8db3b6b2a75184e50600501ceb68e1712e326fee868e61b704d9d8b7",
+      "how": "Each line's `bits` (IEEE 754 binary64, big-endian hex) is unpacked to a Python float and passed to json.dumps; `repr` is the result.",
+      "inputs": "Edge values, the powers of ten 1e-30..1e30 with both neighbours and negations, 3000 random non-NaN bit patterns and 3000 random decimals rounded to 0-8 places, both from random.Random(20261201)."
+    },
+    "models.jsonl": {
+      "sha256": "41867a74713c67d3b5f7354a7337a0227c43ad617dd5ca30eb686ce6168722ec",
+      "how": "Each line's `input` is passed to nandatown.records.<model>.model_validate_json, `model` naming the record class. `ok` says whether pydantic accepted it; an accepted record's `compact` is model_dump_json() and `indented` is model_dump_json(indent=2); `errors` lists pydantic's error types for a rejection.",
+      "inputs": "For each of QuoteTask, TestProfile, RunRecord, Intent, TownEvent, AgentMessage, ReleaseRef, EvidenceRecord, StageResult and EvidenceResult: a realistic record (from bundles/track-0.2.0/quote-clean-stock where one exists), the record with each field removed or replaced by alternatives chosen by the field's type, an extra field, and documents that differ only below the field level (duplicate keys, NaN and Infinity literals, unpaired surrogates, nesting around pydantic's limit)."
     },
     "pydantic_floats.jsonl": {
       "sha256": "8101c34e77eb64f57e4e38869850a11146cf41ec1121e9f0f63dbf5db700590f",
       "how": "Each line's `bits` (from floats.jsonl, then float_ties.jsonl) is unpacked to a Python float and passed to pydantic.TypeAdapter(float).dump_json; `pydantic` is the result decoded as UTF-8 (NaN and infinities become null).",
       "inputs": "The 6285 values of floats.jsonl followed by the 546 of float_ties.jsonl."
     },
-    "coercions.jsonl": {
-      "sha256": "c134c07a63d30a0f3820e9f7ba9956749383bf7c91df11da40717d42f591b1db",
-      "how": "Each line's `input` (JSON text) is passed to pydantic.TypeAdapter(T).validate_json for its `type` T: int, float, str, or typing.Any for whole documents. `ok` says whether pydantic accepted it, `written` is TypeAdapter(T).dump_json of the result decoded as UTF-8, and `errors` lists pydantic's error types for a rejection. This is the reading behind model_validate_json, which the harness uses to load run.json, result.json, profile.json and every line of intents.jsonl and events.jsonl.",
-      "inputs": "Number spellings as JSON strings (whitespace including U+00A0 and U+2003, signs, underscores, leading zeros, zero and non-zero fractions, exponents, inf and nan spellings, Arabic-Indic and full-width digits, 4300 and 4301 significant digits) and JSON values (floats on the int range boundary of +-2**63, integers past the binary64 range, booleans, null, containers), each read as int, float and str; and, read as Any, every canonical.jsonl input plus documents at pydantic's nesting limit (200 non-empty containers). Re-recorded on 2026-12-02 after code review to add pydantic-core's leading-zero handling of int strings (\"0-5\" reads as -5, \"0__2\" as 2), strings past 4300 digits for each error type, and number tokens whose integer part passes 4300 digits (refused by pydantic's reader even with a fraction or exponent)."
+    "writers.jsonl": {
+      "sha256": "ad6def3f29925e43e064fa2a3843b48d411b5f1f8cd7fd44c931f7ba58216292",
+      "how": "Each line's `input` is passed to json.loads, and the value is then written four ways: `dumps` = json.dumps(v), `dumps_indent` = json.dumps(v, indent=2), `pydantic` = pydantic.TypeAdapter(typing.Any).dump_json(v) and `pydantic_indent` = the same with indent=2, both decoded as UTF-8. These are the writers behind intents.jsonl, manifest.json/attestation.json, events.jsonl and profile/run/result.json.",
+      "inputs": "Every canonical.jsonl input that decodes, encodes and nests at most 512 deep (101), plus 11 documents built for the writers: every escape kind (C0 controls, DEL, U+0085, U+2028/9, U+FFFF, astral characters), empty and nested containers, insertion-ordered keys, non-finite floats and integers beyond 64 bits."
     }
   },
   "known_divergences": [
