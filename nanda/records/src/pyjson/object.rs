@@ -17,9 +17,16 @@ pub struct Object {
     as_written: Option<Box<AsWritten>>,
 }
 
-/// Every member of an object whose keys repeat, as the document wrote them.
+/// How an object whose keys repeat was written: where each member's current value stands in the
+/// document, and the values its repeated keys replaced. Holds no copy of a member, so every
+/// value exists once in the tree and nested repeated keys cost linear memory.
 #[derive(Debug, Clone)]
-struct AsWritten(Vec<(String, Value)>);
+struct AsWritten {
+    /// By member index: the document position of the member's current value.
+    positions: Vec<usize>,
+    /// The values repeated keys replaced, each with its document position and key.
+    replaced: Vec<(usize, String, Value)>,
+}
 
 impl Object {
     pub fn new() -> Self {
@@ -54,6 +61,8 @@ impl Object {
     /// Adds `key`, or gives an existing key its new value in its first position; returns the
     /// value it replaced.
     pub fn insert(&mut self, key: String, value: Value) -> Option<Value> {
+        // An edited object no longer reads as it was written.
+        self.as_written = None;
         self.members.insert(key, value)
     }
 
@@ -61,10 +70,24 @@ impl Object {
     /// [`super::parse_pydantic`] keeps these, and only for an object whose keys repeat; for any
     /// other object they are its members.
     pub fn members_as_written(&self) -> Vec<(&String, &Value)> {
-        match &self.as_written {
-            Some(pairs) => pairs.0.iter().map(|(k, v)| (k, v)).collect(),
-            None => self.members.iter().collect(),
-        }
+        let Some(written) = &self.as_written else {
+            return self.members.iter().collect();
+        };
+        let current = self.members.iter().zip(&written.positions);
+        let mut pairs: Vec<(usize, &String, &Value)> = current
+            .map(|((key, value), &position)| (position, key, value))
+            .collect();
+        pairs.extend(
+            written
+                .replaced
+                .iter()
+                .map(|(position, key, value)| (*position, key, value)),
+        );
+        pairs.sort_unstable_by_key(|(position, _, _)| *position);
+        pairs
+            .into_iter()
+            .map(|(_, key, value)| (key, value))
+            .collect()
     }
 
     /// Like [`Object::insert`], also giving the member's index.
@@ -79,8 +102,8 @@ impl Object {
             .expect("an index the object handed out")
     }
 
-    fn keep_as_written(&mut self, pairs: Vec<(String, Value)>) {
-        self.as_written = Some(Box::new(AsWritten(pairs)));
+    fn keep_as_written(&mut self, written: AsWritten) {
+        self.as_written = Some(Box::new(written));
     }
 }
 
@@ -187,23 +210,16 @@ impl Overwritten {
         }
     }
 
+    /// Keeps the positions and the replaced values, moved and never copied, and only when a
+    /// key repeated.
     fn finish(self, object: &mut Object) {
         if self.replaced.is_empty() {
             return;
         }
-        let mut pairs: Vec<(usize, String, Value)> = object
-            .iter()
-            .zip(&self.positions)
-            .map(|((key, value), &position)| (position, key.clone(), value.clone()))
-            .collect();
-        pairs.extend(self.replaced);
-        pairs.sort_unstable_by_key(|(position, _, _)| *position);
-        object.keep_as_written(
-            pairs
-                .into_iter()
-                .map(|(_, key, value)| (key, value))
-                .collect(),
-        );
+        object.keep_as_written(AsWritten {
+            positions: self.positions,
+            replaced: self.replaced,
+        });
     }
 }
 
