@@ -15,20 +15,26 @@ struct Rules {
     /// Whether an unpaired surrogate escape fails the parse at once, rather than only if it
     /// survives into the value.
     unpaired_fails_at_once: bool,
+    /// Whether the [`MAX_INT_DIGITS`] limit on a number's integer part applies to floats too.
+    /// `json.loads` applies it to integers only.
+    float_integer_part_limited: bool,
 }
 
 const JSON_LOADS: Rules = Rules {
     max_depth: MAX_DEPTH,
     empty_counts: true,
     unpaired_fails_at_once: false,
+    float_integer_part_limited: false,
 };
 
 /// pydantic counts only containers it descends into (201 nested empty arrays read, 201 arrays
-/// around `1` do not) and refuses any unpaired surrogate escape.
+/// around `1` do not), refuses any unpaired surrogate escape, and refuses any number whose
+/// integer part passes [`MAX_INT_DIGITS`] digits, a float's included.
 const PYDANTIC: Rules = Rules {
     max_depth: PYDANTIC_READ_DEPTH,
     empty_counts: false,
     unpaired_fails_at_once: true,
+    float_integer_part_limited: true,
 };
 
 /// Parses `text` as `json.loads(text)` does.
@@ -183,15 +189,17 @@ impl Parser<'_> {
                 self.pos = mark;
             }
         }
-        if !fraction.is_empty() || exponent.is_some() {
-            let x = read_float(negative, integer, fraction, exponent.unwrap_or(""));
-            return Ok(Value::Float(x));
-        }
-        if integer.len() > MAX_INT_DIGITS {
+        let is_float = !fraction.is_empty() || exponent.is_some();
+        let limited = !is_float || self.rules.float_integer_part_limited;
+        if limited && integer.len() > MAX_INT_DIGITS {
             return Err(Error::IntTooLong {
                 offset: start,
                 limit: MAX_INT_DIGITS,
             });
+        }
+        if is_float {
+            let x = read_float(negative, integer, fraction, exponent.unwrap_or(""));
+            return Ok(Value::Float(x));
         }
         Ok(Value::Int(Int::from_token(&self.text[start..self.pos])))
     }

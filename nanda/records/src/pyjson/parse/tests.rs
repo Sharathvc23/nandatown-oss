@@ -197,3 +197,18 @@ fn the_pydantic_reader_has_its_own_depth_and_surrogate_rules() {
         Err(Error::UnpairedSurrogate { offset: 6 })
     );
 }
+
+/// pydantic refuses a number whose integer part passes 4300 digits even when a fraction or an
+/// exponent follows; `json.loads` limits integers only.
+#[test]
+fn the_pydantic_reader_limits_a_floats_integer_part() {
+    use crate::pyjson::parse_pydantic;
+    let huge = format!("1{}e-700000", "0".repeat(700_000));
+    assert_eq!(parse(&huge), Ok(Value::Float(1.0)));
+    assert!(matches!(
+        parse_pydantic(&huge),
+        Err(Error::IntTooLong { .. })
+    ));
+    let at_limit = format!("{}.5", "1".repeat(MAX_INT_DIGITS));
+    assert!(parse_pydantic(&at_limit).is_ok());
+}
