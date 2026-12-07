@@ -209,12 +209,32 @@ impl LlmRouterCtx {
 /// sending chunks runs as long as it needs, a non-streaming call (silent until the reply
 /// is ready) still fails after `read_timeout`, and so does a stalled connection.
 pub fn provider_client(read_timeout: Duration) -> reqwest::Client {
-    reqwest::Client::builder()
+    with_extra_roots(reqwest::Client::builder())
         .pool_max_idle_per_host(20)
         .connect_timeout(Duration::from_secs(10))
         .read_timeout(read_timeout)
         .build()
         .expect("failed to build provider http client")
+}
+
+/// Environment variable naming a PEM bundle of extra roots for outbound provider calls.
+pub const EXTRA_CA_ENV: &str = "NASIKO_EXTRA_CA_FILE";
+
+/// Adds the roots in `NASIKO_EXTRA_CA_FILE` to the bundled ones, for a host whose egress
+/// goes through a TLS-terminating proxy. Unset leaves the bundled roots alone. Set but
+/// unreadable, or holding no certificate, stops startup: a deployment that asked for a
+/// root and silently ran without it would fail every provider call with a TLS error
+/// that names nothing.
+fn with_extra_roots(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    let Some(path) = std::env::var_os(EXTRA_CA_ENV).filter(|p| !p.is_empty()) else {
+        return builder;
+    };
+    let pem = std::fs::read(&path)
+        .unwrap_or_else(|e| panic!("{EXTRA_CA_ENV}={}: {e}", path.to_string_lossy()));
+    let roots = reqwest::Certificate::from_pem_bundle(&pem)
+        .unwrap_or_else(|e| panic!("{EXTRA_CA_ENV}={}: {e}", path.to_string_lossy()));
+    assert!(!roots.is_empty(), "{EXTRA_CA_ENV}={}: no certificate in the file", path.to_string_lossy());
+    roots.into_iter().fold(builder, |b, cert| b.add_root_certificate(cert))
 }
 
 /// The client for custom providers a member registered (`CustomEndpoint::public_only`).
@@ -228,7 +248,7 @@ static PUBLIC_ONLY_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::Onc
 /// refuses private addresses, with redirects off, as the client [`public_only_client`]
 /// returns. First call wins.
 pub fn install_public_only_client(guarded: reqwest::ClientBuilder, read_timeout: Duration) {
-    let client = guarded
+    let client = with_extra_roots(guarded)
         .pool_max_idle_per_host(20)
         .connect_timeout(Duration::from_secs(10))
         .read_timeout(read_timeout)
