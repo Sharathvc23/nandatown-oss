@@ -30,7 +30,8 @@ MAX_QUESTION_CHARS = 2000
 MAX_ANSWER_CHARS = 4000
 REMEMBERED_REQUESTS = 1000
 
-Model = Callable[[str, str], Awaitable[str]]
+# (system prompt, question, trace headers to carry onto the model call) -> answer
+Model = Callable[[str, str, dict[str, str]], Awaitable[str]]
 
 
 class Refusal(Exception):
@@ -85,7 +86,8 @@ class ChapterAnswerer:
         self._remembered = remembered
         self._answers: OrderedDict[str, tuple[str, str]] = OrderedDict()
 
-    async def reply(self, text: str) -> Reply:
+    async def reply(self, text: str,
+                    trace: dict[str, str] | None = None) -> Reply:
         question, request_id = _parse(text)
         if len(question) > MAX_QUESTION_CHARS:
             raise Refusal(f"question longer than {MAX_QUESTION_CHARS}"
@@ -97,7 +99,7 @@ class ChapterAnswerer:
                               " question")
             self._answers.move_to_end(request_id)
             return Reply(self._encode(request_id, answer), True)
-        answer = (await self._model(self._prompt, question)).strip()
+        answer = (await self._model(self._prompt, question, trace or {})).strip()
         if not answer:
             raise Refusal("the model returned no answer")
         answer = answer[:MAX_ANSWER_CHARS]

@@ -111,9 +111,11 @@ class Model:
     def __init__(self, answers=("An answer.",)):
         self.answers = list(answers)
         self.calls: list[tuple[str, str]] = []
+        self.traces: list[dict] = []
 
-    async def __call__(self, system: str, question: str) -> str:
+    async def __call__(self, system: str, question: str, trace: dict) -> str:
         self.calls.append((system, question))
+        self.traces.append(trace)
         return self.answers[min(len(self.calls), len(self.answers)) - 1]
 
 
@@ -182,16 +184,16 @@ def test_remembered_request_ids_are_bounded():
 
 # --- over the wire: A2A JSON-RPC against the real app ----------------------
 
-async def _send(app, text: str) -> dict:
+async def _send(app, text: str, extra_parts=(), headers=None) -> dict:
     body = {"jsonrpc": "2.0", "id": 1, "method": "SendMessage",
             "params": {"message": {"messageId": str(uuid.uuid4()),
                                    "role": "ROLE_USER",
-                                   "parts": [{"text": text}]}}}
+                                   "parts": [{"text": text}, *extra_parts]}}}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                  base_url="http://agent.test") as http:
         card = (await http.get("/.well-known/agent-card.json")).json()
         resp = await http.post("/", json=body,
-                               headers={"A2A-Version": "1.0"})
+                               headers={"A2A-Version": "1.0", **(headers or {})})
     return {"card": card, "rpc": resp.json()}
 
 
@@ -204,12 +206,12 @@ def _load_main():
     return mod
 
 
-def _wire(model, text):
+def _wire(model, text, **kw):
     main = _load_main()
     snapshot = {"facts": FACTS, "sha256": "0" * 64}
     app = main.build_app(ChapterAnswerer(FACTS, model),
                          main.build_card(snapshot, "http://agent.test/"))
-    return run(_send(app, text))
+    return run(_send(app, text, **kw))
 
 
 def test_over_a2a_a_question_gets_one_answer_artifact():
@@ -230,3 +232,45 @@ def test_over_a2a_a_refusal_is_a_rejected_task_without_an_answer():
     task = out["rpc"]["result"]["task"]
     assert task["status"]["state"] == "TASK_STATE_REJECTED"
     assert not task.get("artifacts")
+
+
+# The runtime's ingress appends its own parts (the current time, org policy) after the
+# caller's, and may fold earlier turns into the first part ahead of a marker. Both are what
+# nasiko's agent_proxy really sends; a structured request must survive them.
+RUNTIME_PARTS = [{"text": "## Current time\n\n2026-12-07T22:30:00Z"},
+                 {"text": "## Organization Policy\n\nBe brief."}]
+
+
+def test_runtime_appended_parts_do_not_reach_the_question():
+    model = Model(["Closed admission."])
+    out = _wire(model, json.dumps({"question": "can I join?",
+                                   "request_id": "r-2"}),
+                extra_parts=RUNTIME_PARTS)
+    task = out["rpc"]["result"]["task"]
+    assert task["status"]["state"] == "TASK_STATE_COMPLETED"
+    assert json.loads(task["artifacts"][0]["parts"][0]["text"])["request_id"] == "r-2"
+    assert model.calls[0][1] == "can I join?"
+
+
+def test_history_glue_is_cut_at_the_marker():
+    model = Model()
+    glued = ("User: earlier question\nAgent: earlier answer"
+             "\n\nCurrent message: " + json.dumps({"question": "now?",
+                                                    "request_id": "r-3"}))
+    out = _wire(model, glued)
+    assert out["rpc"]["result"]["task"]["status"]["state"] == "TASK_STATE_COMPLETED"
+    assert model.calls[0][1] == "now?"
+
+
+def test_inbound_trace_context_is_carried_onto_the_model_call():
+    model = Model()
+    tp = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    _wire(model, "who runs this chapter?",
+          headers={"traceparent": tp, "tracestate": "nasiko=1"})
+    assert model.traces == [{"traceparent": tp, "tracestate": "nasiko=1"}]
+
+
+def test_no_inbound_trace_context_sends_none():
+    model = Model()
+    _wire(model, "who runs this chapter?")
+    assert model.traces == [{}]
