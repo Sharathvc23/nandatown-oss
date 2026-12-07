@@ -30,17 +30,25 @@ nandatown Lab scenarios with our layers, each with its failing control
   the 2 failures (`test_url_credentials` read-only home) also fail on main when run as root.
 * llm-router unit tests: 976 pass with the extra-roots change.
 
+* Lab, nandatown `integration/chapters`, 2026-12-07. Each layer passes and its control fails,
+  and every bundle re-verifies (`nandatown verify`: hashes match, the evaluator reproduces the
+  recorded result):
+
+  | Scenario | Verdict | Control | Verdict |
+  |---|---|---|---|
+  | `verifier_cannot_forge` | PASSED | `verifier_cannot_forge_hmac` | FAILED |
+  | `lone_observer` | PASSED | `lone_observer_single` | FAILED |
+  | `registry_operator_rewrite` | PASSED | `registry_operator_rewrite_owned` | FAILED |
+
 ## Not done
 
 1. A model provider for the router. The key goes in the environment variable
    `ANTHROPIC_API_KEY`; the runtime reads it as `PLATFORM_ANTHROPIC_API_KEY`
    with `DEFAULT_PROVIDER=anthropic`.
 2. Path `a2a-answer@0.1` through the ingress, bundle verified.
-3. Lab: `verifier_cannot_forge`, `lone_observer`, `registry_operator_rewrite` and their
-   failing controls, bundles verified.
-4. webagentica: fork, chapter `agent.pkg`, run in `agentpkg` and the Chrome runtime. Remote tools
+3. webagentica: fork, chapter `agent.pkg`, run in `agentpkg` and the Chrome runtime. Remote tools
    need public HTTPS on 443, so the live leg needs this runtime on a public Docker host.
-5. Turn off Town 2 observer, concierge and Path test-on-join on the five chapters.
+4. Turn off Town 2 observer, concierge and Path test-on-join on the five chapters.
 
 ## Bring-up in a cloud session (proxy-terminated TLS)
 
