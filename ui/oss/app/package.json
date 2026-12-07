@@ -14,6 +14,6 @@
     "@nasiko/ui": "workspace:*",
     "@tanstack/react-query": "^5.103.3",
     "react": "^19.2.8",
-    "vite": "^8.3.0"
+    "vite": "^8.3.3"
   }
 }

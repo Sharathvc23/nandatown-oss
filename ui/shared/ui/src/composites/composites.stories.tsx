@@ -1,7 +1,7 @@
 // The shared composites (plan §8 Phase 1), one story each. Every story runs as a browser test with axe
 // (`npm run test:stories`), in light and dark.
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Bot } from 'lucide-react'
+import { Bot, Database, ListChecks, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 import { Badge } from '@nasiko/ui/primitives/badge'
@@ -19,6 +19,7 @@ import { PrevNext } from './prev-next'
 import { Panel, PanelEmpty, PanelError, PanelSkeleton } from './panel'
 import { SearchInput } from './search-input'
 import { EmptyState, StateCard } from './state-card'
+import { Stepper } from './stepper'
 import { TimeControl } from './time-control'
 
 const meta: Meta = { title: 'Shared/Composites' }
@@ -205,4 +206,37 @@ export const PrevNextSteps: Story = {
       />
     </div>
   ),
+}
+
+// Next moves the current step on; the ones before it are checked.
+function StepperDemo() {
+  const [active, setActive] = useState(1)
+  const steps = [
+    { title: 'Pick sessions', icon: ListChecks, detail: '3 selected' },
+    { title: 'Build tasks and pick models', icon: Database, detail: 'About 10 min per session' },
+    { title: 'Results', icon: Scale, detail: 'Models compared on the same tasks' },
+  ]
+  return (
+    <div className="flex flex-col gap-6">
+      <Stepper label="Demo steps" steps={steps} active={active} />
+      <Button
+        className="self-end"
+        onClick={() => setActive((a) => Math.min(a + 1, steps.length - 1))}
+      >
+        Next
+      </Button>
+    </div>
+  )
+}
+
+export const StepperSteps: Story = {
+  render: () => <StepperDemo />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const current = () =>
+      c.getAllByRole('listitem').find((li) => li.getAttribute('aria-current') === 'step')
+    await expect(current()).toHaveTextContent('Build tasks and pick models')
+    await userEvent.click(c.getByRole('button', { name: 'Next' }))
+    await expect(current()).toHaveTextContent('Results')
+  },
 }
