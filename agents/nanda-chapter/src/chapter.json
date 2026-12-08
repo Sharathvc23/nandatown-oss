@@ -1,6 +1,6 @@
 {
   "source": "https://bayarea-agent-production.up.railway.app/.well-known/nanda-chapter-join.json",
-  "fetched_at": "2026-12-07T22:04:25Z",
+  "fetched_at": "2026-12-08T22:45:10Z",
   "join_document": {
     "payload": {
       "version": "0.1",
@@ -8,7 +8,7 @@
       "name": "@bayarea NANDA Chapter",
       "did": "did:key:z6Mkjg3ysZDe5WN8cBuvVxno36gPje6n3NeRHJUPp3thWi6x",
       "public_url": "https://bayarea-agent-production.up.railway.app",
-      "issued_at": "2026-12-07T22:04:25Z",
+      "issued_at": "2026-12-08T22:45:10Z",
       "endpoints": {
         "register": {
           "method": "POST",
@@ -140,8 +140,8 @@
       }
     },
     "signed_by": "did:key:z6Mkjg3ysZDe5WN8cBuvVxno36gPje6n3NeRHJUPp3thWi6x",
-    "signed_at": "2026-12-07T22:04:25Z",
-    "signature": "oS/9Ee/fZfaVI1qye3Tfp7gQsPEO3SNxmriE3pGRvKPCwlTgDYQTO+PzBIpFINaq0oIv/lXMSJxzkt3fG8c5Dw=="
+    "signed_at": "2026-12-08T22:45:10Z",
+    "signature": "6W16gMyuRi1JcQ7KJChd07r4iRhn19cohTxNW1yV5sTplE/e9Ux+MBtvi6pjJhoyWmsGHxmZ6Wyyimzdkcu2CQ=="
   },
   "facts": {
     "chapter_name": "@bayarea NANDA Chapter",

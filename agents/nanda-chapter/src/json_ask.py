@@ -7,7 +7,13 @@ the chapter says, and it reports which signed facts the answer came from.
 
     request   {"question": str}
     200       {"answer": str, "chapter": {"name", "did", "url"},
-               "facts_sha256": str}
+               "facts_sha256": str,
+               "facts": {"source": "live" | "deploy_snapshot", "verified_at",
+                         "fetched_from", "last_refresh_at", "last_refresh_error"},
+               "trace_id": str | null}
+
+``facts_sha256`` and ``facts`` describe the copy of the signed join document
+this answer was given; ``trace_id`` is the runtime flow it ran in.
     400/422   {"error": str}   malformed request / refused question
     502       {"error": "model_unavailable"}
 
@@ -26,18 +32,14 @@ from starlette.routing import Route
 
 from agent_executor import TRACE_HEADERS
 from chapter_answer import MAX_QUESTION_CHARS, ChapterAnswerer, Refusal
+from live_facts import LiveFacts, answer_record
 
 logger = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 8192
 
 
-def ask_route(answerer: ChapterAnswerer, source: dict) -> Route:
-    facts = source.get("facts") or {}
-    chapter = {"name": facts.get("chapter_name"),
-               "did": facts.get("chapter_did"),
-               "url": facts.get("chapter_url")}
-    facts_sha256 = source.get("sha256")
+def ask_route(answerer: ChapterAnswerer, live: LiveFacts) -> Route:
 
     async def ask(request: Request) -> JSONResponse:
         raw = await request.body()
@@ -62,14 +64,14 @@ def ask_route(answerer: ChapterAnswerer, source: dict) -> Route:
                  if request.headers.get(k)}
         # The question goes in as plain text: this door has no request_id, so
         # it never touches the A2A door's request_id memory.
+        used = live.current  # one copy for the whole answer, even if a refresh lands
         try:
-            reply = await answerer.reply(question, trace=trace)
+            reply = await answerer.reply(question, trace=trace, facts=used.facts)
         except Refusal as refusal:
             return JSONResponse({"error": str(refusal)}, 422)
         except Exception:  # the model call, through the runtime's router
             logger.exception("model call failed")
             return JSONResponse({"error": "model_unavailable"}, 502)
-        return JSONResponse({"answer": reply.text, "chapter": chapter,
-                             "facts_sha256": facts_sha256})
+        return JSONResponse(answer_record(reply.text, used, live, trace))
 
     return Route("/api/v1/ask", ask, methods=["POST"])

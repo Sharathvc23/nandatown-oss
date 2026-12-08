@@ -14,7 +14,7 @@
     "text/plain",
     "application/json"
   ],
-  "description": "Answers questions about one NANDA chapter from the chapter's own signed join document, verified before it is used. Plain text in and out, or {\"question\",\"request_id\"} in and {\"request_id\",\"answer\"} out.",
+  "description": "Answers questions about one NANDA chapter from the chapter's own signed join document, verified before it is used and re-fetched every 10 minutes; each answer says which copy it used. Plain text in and out, or {\"question\",\"request_id\"} in and {\"request_id\",\"answer\"} out.",
   "framework": "a2a-sdk",
   "llm_provider": "router",
   "name": "nanda-chapter",
@@ -44,5 +44,5 @@
   ],
   "transport": "http",
   "url": "http://localhost:8000/",
-  "version": "0.1.10"
+  "version": "0.1.11"
 }

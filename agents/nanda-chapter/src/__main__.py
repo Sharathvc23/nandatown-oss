@@ -15,6 +15,7 @@ from starlette.applications import Starlette
 from agent_executor import ChapterExecutor, router_model
 from chapter_answer import ChapterAnswerer
 from json_ask import ask_route
+from live_facts import LiveFacts, install_refresh
 from mcp_server import mcp_route
 from nasiko_state import install_shutdown_hooks, make_task_store
 from telemetry import init_telemetry, instrument_app
@@ -60,7 +61,7 @@ def build_card(snapshot: dict, url: str) -> AgentCard:
 
 
 def build_app(answerer: ChapterAnswerer, card: AgentCard,
-              source: dict | None = None) -> Starlette:
+              live: LiveFacts | None = None, refresh: bool = False) -> Starlette:
     handler = DefaultRequestHandler(agent_executor=ChapterExecutor(answerer),
                                     task_store=make_task_store(),
                                     agent_card=card)
@@ -69,12 +70,14 @@ def build_app(answerer: ChapterAnswerer, card: AgentCard,
               # which nandatown's Path client and older peers speak.
               + create_jsonrpc_routes(handler, rpc_url="/",
                                       enable_v0_3_compat=True))
-    if source is not None:
-        routes = routes + [ask_route(answerer, source),
-                           mcp_route(answerer, source, card.version)]
+    if live is not None:
+        routes = routes + [ask_route(answerer, live),
+                           mcp_route(answerer, live, card.version)]
     app = Starlette(routes=routes)
     instrument_app(app)
     install_shutdown_hooks(app)
+    if live is not None and refresh:
+        install_refresh(app, live)
     return app
 
 
@@ -107,10 +110,11 @@ def main(host: str, port: int) -> None:
     # card's path, not its host.
     card_host = "localhost" if host in ("0.0.0.0", "::") else host
     url = os.getenv("HOST_OVERRIDE", f"http://{card_host}:{port}/")
-    answerer = ChapterAnswerer(snapshot["facts"], router_model())
-    logger.info("chapter agent for %s, facts sha256 %s",
-                snapshot["facts"].get("chapter_name"), snapshot.get("sha256"))
-    uvicorn.run(build_app(answerer, build_card(snapshot, url), snapshot),
+    live = LiveFacts(snapshot)
+    answerer = ChapterAnswerer(lambda: live.current.facts, router_model())
+    logger.info("chapter agent for %s, deploy facts sha256 %s, refreshing from %s",
+                snapshot["facts"].get("chapter_name"), snapshot.get("sha256"), live.base)
+    uvicorn.run(build_app(answerer, build_card(snapshot, url), live, refresh=True),
                 host=host, port=port)
 
 

@@ -32,6 +32,7 @@ from opentelemetry.trace import Status, StatusCode
 
 from agent_executor import TRACE_HEADERS
 from chapter_answer import MAX_QUESTION_CHARS, ChapterAnswerer, Refusal
+from live_facts import LiveFacts, answer_record
 from telemetry import answer_span
 
 logger = logging.getLogger(__name__)
@@ -71,12 +72,8 @@ def _tool_error(text: str) -> dict:
     return {"content": [{"type": "text", "text": text}], "isError": True}
 
 
-def mcp_route(answerer: ChapterAnswerer, source: dict, version: str) -> Route:
-    facts = source.get("facts") or {}
-    name = facts.get("chapter_name") or "NANDA chapter"
-    chapter = {"name": facts.get("chapter_name"), "did": facts.get("chapter_did"),
-               "url": facts.get("chapter_url")}
-    facts_sha256 = source.get("sha256")
+def mcp_route(answerer: ChapterAnswerer, live: LiveFacts, version: str) -> Route:
+    name = live.current.facts.get("chapter_name") or "NANDA chapter"
     server_info = {"name": "nanda-chapter", "title": f"{name} agent",
                    "version": version,
                    "description": (f"Answers questions about {name} from the"
@@ -90,9 +87,10 @@ def mcp_route(answerer: ChapterAnswerer, source: dict, version: str) -> Route:
         if not question.strip() or len(question) > MAX_QUESTION_CHARS:
             raise ValueError("question must be a non-empty string of at most"
                              f" {MAX_QUESTION_CHARS} characters")
+        used = live.current
         with answer_span(trace, streaming=False, method="tools/call") as span:
             try:
-                reply = await answerer.reply(question, trace=trace)
+                reply = await answerer.reply(question, trace=trace, facts=used.facts)
             except Refusal as refusal:
                 span.set_attribute("chapter.outcome", str(refusal))
                 return _tool_error(str(refusal))
@@ -104,8 +102,7 @@ def mcp_route(answerer: ChapterAnswerer, source: dict, version: str) -> Route:
                 return _tool_error("model_unavailable")
             span.set_attribute("chapter.outcome", "answered")
         return {"content": [{"type": "text", "text": reply.text}],
-                "structuredContent": {"answer": reply.text, "chapter": chapter,
-                                      "facts_sha256": facts_sha256},
+                "structuredContent": answer_record(reply.text, used, live, trace),
                 "isError": False}
 
     async def mcp(request: Request) -> Response:

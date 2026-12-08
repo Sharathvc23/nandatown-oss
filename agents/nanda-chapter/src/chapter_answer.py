@@ -1,9 +1,10 @@
 """What the NANDA chapter agent answers, and from what.
 
-The agent answers questions about one NANDA chapter from a snapshot of
-that chapter's own public documents (``chapter.json``, written by
-``snapshot_chapter.py``). It never answers from anything
-else: no member data, no web, no memory of other conversations.
+The agent answers questions about one NANDA chapter from that chapter's own
+signed join document: the verified copy the image carries (``chapter.json``),
+replaced while the agent runs by newer copies that verify the same way
+(``live_facts.py``). It never answers from anything else: no member data, no
+web, no memory of other conversations.
 
 Two request shapes:
 
@@ -99,22 +100,23 @@ def _parse(text: str) -> tuple[str, str | None]:
 
 
 class ChapterAnswerer:
-    def __init__(self, facts: dict[str, Any], model: Model,
-                 remembered: int = REMEMBERED_REQUESTS):
-        self._prompt = system_prompt(facts)
+    def __init__(self, facts: dict[str, Any] | Callable[[], dict[str, Any]],
+                 model: Model, remembered: int = REMEMBERED_REQUESTS):
+        # A callable is read at every answer, so newer verified facts apply at once.
+        self._facts = facts if callable(facts) else (lambda: facts)
         self._model = model
         self._remembered = remembered
         self._answers: OrderedDict[str, tuple[str, str]] = OrderedDict()
 
-    async def reply(self, text: str,
-                    trace: dict[str, str] | None = None) -> Reply:
-        """The whole reply at once."""
+    async def reply(self, text: str, trace: dict[str, str] | None = None,
+                    facts: dict[str, Any] | None = None) -> Reply:
+        """The whole reply at once. ``facts`` pins the facts it answers from."""
         structured = _parse(text)[1] is not None
-        return Reply("".join([piece async for piece in self.pieces(text, trace)]),
+        return Reply("".join([piece async for piece in self.pieces(text, trace, facts)]),
                      structured)
 
-    async def pieces(self, text: str,
-                     trace: dict[str, str] | None = None) -> AsyncIterator[str]:
+    async def pieces(self, text: str, trace: dict[str, str] | None = None,
+                     facts: dict[str, Any] | None = None) -> AsyncIterator[str]:
         """The reply as it is produced.
 
         A plain question streams the model's own pieces. A structured request is one
@@ -126,7 +128,7 @@ class ChapterAnswerer:
             raise Refusal(f"question longer than {MAX_QUESTION_CHARS}"
                           " characters")
         if request_id is None:
-            async for piece in self._answer(question, trace or {}):
+            async for piece in self._answer(question, trace or {}, facts):
                 yield piece
             return
         if request_id in self._answers:
@@ -136,14 +138,14 @@ class ChapterAnswerer:
                               " question")
             self._answers.move_to_end(request_id)
         else:
-            answer = "".join([p async for p in self._answer(question, trace or {})])
+            answer = "".join([p async for p in self._answer(question, trace or {}, facts)])
             self._answers[request_id] = (question, answer)
             while len(self._answers) > self._remembered:
                 self._answers.popitem(last=False)
         yield self._encode(request_id, answer)
 
-    async def _answer(self, question: str,
-                      trace: dict[str, str]) -> AsyncIterator[str]:
+    async def _answer(self, question: str, trace: dict[str, str],
+                      facts: dict[str, Any] | None = None) -> AsyncIterator[str]:
         """The model's answer, stripped and cut at MAX_ANSWER_CHARS, as it arrives.
 
         Leading whitespace is dropped and trailing whitespace is held back until more
@@ -152,7 +154,8 @@ class ChapterAnswerer:
         """
         sent = 0
         held = ""
-        stream = self._model(self._prompt, question, trace)
+        stream = self._model(system_prompt(facts if facts is not None else self._facts()),
+                             question, trace)
         try:
             async for chunk in stream:
                 text = held + chunk

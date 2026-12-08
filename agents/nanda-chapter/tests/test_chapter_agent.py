@@ -330,16 +330,32 @@ def test_a2a_0_3_message_send_is_answered_too():
 
 # --- the JSON door webagentica's remote tool calls ---------------------------
 
-SOURCE = {"facts": {"chapter_name": "@test NANDA Chapter",
+SOURCE = {"source": URL + snap.JOIN_PATH, "fetched_at": "2026-12-07T00:00:00Z",
+          "facts": {"chapter_name": "@test NANDA Chapter",
                     "chapter_did": "did:key:z6MkTest",
                     "chapter_url": URL},
           "sha256": "a" * 64}
 
 
+def _unreachable(url):
+    raise OSError("no network in tests")
+
+
+def _live(source=SOURCE, fetch=_unreachable):
+    from live_facts import LiveFacts
+    return LiveFacts(source, fetch=fetch)
+
+
+def _deploy_facts(**over):
+    return {"source": "deploy_snapshot", "verified_at": "2026-12-07T00:00:00Z",
+            "fetched_from": URL + snap.JOIN_PATH, "last_refresh_at": None,
+            "last_refresh_error": None, **over}
+
+
 def _ask(model, body, headers=None):
     main = _load_main()
     app = main.build_app(ChapterAnswerer(SOURCE["facts"], model),
-                         main.build_card(SOURCE, "http://agent.test/"), SOURCE)
+                         main.build_card(SOURCE, "http://agent.test/"), _live())
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
@@ -360,7 +376,9 @@ def test_json_ask_answers_and_names_its_signed_source():
                            "chapter": {"name": "@test NANDA Chapter",
                                        "did": "did:key:z6MkTest",
                                        "url": URL},
-                           "facts_sha256": "a" * 64}
+                           "facts_sha256": "a" * 64,
+                           "facts": _deploy_facts(),
+                           "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"}
     assert model.calls[0][1] == "can I join?"
     assert model.traces == [{"traceparent": tp}]
 
@@ -668,7 +686,7 @@ def _mcp(model, *messages, headers=None, method="POST"):
     """Post each message in turn to /mcp; returns the responses."""
     main = _load_main()
     app = main.build_app(ChapterAnswerer(SOURCE["facts"], model),
-                         main.build_card(SOURCE, "http://agent.test/"), SOURCE)
+                         main.build_card(SOURCE, "http://agent.test/"), _live())
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
@@ -730,7 +748,9 @@ def test_mcp_ask_answers_through_the_same_answerer_and_names_its_source():
     assert result["structuredContent"] == {
         "answer": "Admission is closed.",
         "chapter": {"name": "@test NANDA Chapter", "did": "did:key:z6MkTest", "url": URL},
-        "facts_sha256": "a" * 64}
+        "facts_sha256": "a" * 64,
+        "facts": _deploy_facts(),
+        "trace_id": TRACEPARENT.split("-")[1]}
     assert model.calls[0][1] == "can I join?"
     assert model.traces == [{"traceparent": TRACEPARENT}]
 
@@ -797,3 +817,112 @@ def test_mcp_refuses_a_browser_origin():
                   headers={"Origin": "https://evil.example"})
     assert resp.status_code == 403
     assert model.calls == []
+
+
+# --- live facts: the chapter's current signed document, pinned to its did -----
+
+def _pinned_source(key):
+    """A deploy-time copy made from a document signed by ``key``."""
+    doc = signed_join(key)
+    payload = snap.verify_join(doc, URL)
+    facts = snap.facts_from(payload)
+    return {"source": URL + snap.JOIN_PATH, "fetched_at": "2026-12-07T00:00:00Z",
+            "facts": facts, "sha256": snap.facts_sha256(facts)}
+
+
+def _serving(doc):
+    def fetch(url):
+        assert url == URL + snap.JOIN_PATH  # only ever the pinned document's URL
+        return json.dumps(doc).encode()
+    return fetch
+
+
+def test_live_facts_adopt_a_newer_document_signed_by_the_same_chapter():
+    key = Ed25519PrivateKey.generate()
+    newer = signed_join(key, admission={"mode": "open"})
+    live = _live(_pinned_source(key), _serving(newer))
+    assert live.refresh_once() is True
+    assert live.current.source == "live"
+    assert live.current.facts["admission"] == {"mode": "open"}
+    assert live.current.sha256 == snap.facts_sha256(live.current.facts)
+    assert live.provenance()["last_refresh_error"] is None
+
+
+def test_live_facts_keep_the_verified_copy_when_the_chapter_is_unreachable():
+    source = _pinned_source(Ed25519PrivateKey.generate())
+    live = _live(source)
+    assert live.refresh_once() is False
+    assert live.current.source == "deploy_snapshot"
+    assert live.current.sha256 == source["sha256"]
+    assert "no network" in live.provenance()["last_refresh_error"]
+
+
+def test_live_facts_refuse_a_valid_document_signed_by_another_chapter():
+    source = _pinned_source(Ed25519PrivateKey.generate())
+    impostor = signed_join(Ed25519PrivateKey.generate(), admission={"mode": "open"})
+    live = _live(source, _serving(impostor))
+    assert live.refresh_once() is False
+    assert live.current.source == "deploy_snapshot"
+    assert "not the pinned chapter" in live.provenance()["last_refresh_error"]
+
+
+def test_live_facts_refuse_a_tampered_document():
+    key = Ed25519PrivateKey.generate()
+    doc = signed_join(key)
+    doc["payload"]["admission"] = {"mode": "open"}  # edited after signing
+    live = _live(_pinned_source(key), _serving(doc))
+    assert live.refresh_once() is False
+    assert "signature does not verify" in live.provenance()["last_refresh_error"]
+
+
+@pytest.mark.parametrize("body", [b"not json", b"[]", json.dumps({"payload": 1}).encode()])
+def test_live_facts_refuse_malformed_documents_without_raising(body):
+    live = _live(_pinned_source(Ed25519PrivateKey.generate()), lambda url: body)
+    assert live.refresh_once() is False
+    assert live.current.source == "deploy_snapshot"
+
+
+def test_live_facts_refuse_a_snapshot_without_a_join_url_or_did():
+    from live_facts import LiveFacts
+    with pytest.raises(ValueError):
+        LiveFacts({**SOURCE, "source": "https://elsewhere.example/x.json"})
+    with pytest.raises(ValueError):
+        LiveFacts({**SOURCE, "facts": {**SOURCE["facts"], "chapter_did": None}})
+
+
+def test_fetch_refuses_plain_http():
+    from live_facts import fetch_https
+    with pytest.raises(ValueError):
+        fetch_https("http://chapter.example/.well-known/nanda-chapter-join.json")
+
+
+def test_an_answer_reports_the_copy_it_was_given_even_if_a_refresh_lands_mid_answer():
+    key = Ed25519PrivateKey.generate()
+    source = _pinned_source(key)
+    live = _live(source, _serving(signed_join(key, admission={"mode": "open"})))
+
+    class Racing(Model):
+        def __call__(self, system, question, trace):
+            live.refresh_once()  # a refresh lands while the model is answering
+            return super().__call__(system, question, trace)
+
+    main = _load_main()
+    model = Racing(["Closed."])
+    app = main.build_app(ChapterAnswerer(lambda: live.current.facts, model),
+                         main.build_card(source, "http://agent.test/"), live)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://agent.test") as http:
+            return await http.post("/api/v1/ask", json={"question": "open?"})
+
+    body = run(go()).json()
+    assert live.current.source == "live"  # the refresh did land
+    assert body["facts"]["source"] == "deploy_snapshot"
+    assert body["facts_sha256"] == source["sha256"]
+    assert "mode: closed" in model.calls[0][0]  # and the model was given that same copy
+
+
+def test_a_json_answer_without_traceparent_has_no_trace_id():
+    resp = _ask(Model(["Closed."]), {"question": "q?"})
+    assert resp.json()["trace_id"] is None
