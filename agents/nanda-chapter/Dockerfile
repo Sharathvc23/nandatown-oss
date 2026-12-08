@@ -17,4 +17,5 @@ ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8000
 
-CMD ["python", "__main__.py", "--host", "0.0.0.0", "--port", "8000"]
+# --host auto: :: where the host has IPv6 (Railway's private network), else 0.0.0.0.
+CMD ["python", "__main__.py", "--host", "auto", "--port", "8000"]

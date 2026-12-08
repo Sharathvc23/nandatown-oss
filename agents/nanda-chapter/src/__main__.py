@@ -74,12 +74,33 @@ def build_app(answerer: ChapterAnswerer, card: AgentCard,
     return app
 
 
+def wildcard_host() -> str:
+    """``::`` where the host has IPv6 (it takes IPv4 too on Linux), else ``0.0.0.0``.
+
+    Railway's private network can be IPv6-only, so an agent on ``0.0.0.0`` is unreachable
+    there; a Docker network without IPv6 cannot bind ``::`` at all.
+    """
+    import socket
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as probe:
+            probe.bind(("::", 0))
+        return "::"
+    except OSError:
+        return "0.0.0.0"
+
+
 @click.command()
-@click.option("--host", default="0.0.0.0")
+@click.option("--host", default="auto",
+              help="Bind address; 'auto' is :: with IPv6, else 0.0.0.0.")
 @click.option("--port", default=int(os.environ.get("PORT", "8000")), type=int)
 def main(host: str, port: int) -> None:
+    if host == "auto":
+        host = wildcard_host()
     snapshot = load_facts()
-    url = os.getenv("HOST_OVERRIDE", f"http://{host}:{port}/")
+    # A wildcard bind is not an address: the card names localhost, and the runtime mounts the
+    # card's path, not its host.
+    card_host = "localhost" if host in ("0.0.0.0", "::") else host
+    url = os.getenv("HOST_OVERRIDE", f"http://{card_host}:{port}/")
     answerer = ChapterAnswerer(snapshot["facts"], router_model())
     logger.info("chapter agent for %s, facts sha256 %s",
                 snapshot["facts"].get("chapter_name"), snapshot.get("sha256"))
