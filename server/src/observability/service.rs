@@ -1869,6 +1869,43 @@ impl ObservabilityService {
         .ok_or_else(|| ObservabilityError::NotFound(format!("{resource} not found")))
     }
 
+    /// Authorize a trace (or one of its spans) for `user_id`.
+    ///
+    /// The session's owner may see it, as everywhere else. A single-run flow is the other case:
+    /// a passthrough call through the agent proxy (an agent's JSON or MCP door) names no
+    /// conversation, so its session is the flow itself and no `chat_sessions` row is ever
+    /// written for it. The session check alone made every such trace a 404 for everyone,
+    /// including the user it was opened and billed for. For those, and only those, the
+    /// server's own `flows` row decides: the caller must be the user it records. Span claims
+    /// never reach this branch, so an agent cannot widen who sees a trace.
+    async fn authorize_trace(
+        &self,
+        trace_id: &str,
+        session_id: &str,
+        user_id: &str,
+        resource: &str,
+    ) -> Result<(), ObservabilityError> {
+        let refused = match self.authorize_session(session_id, user_id, resource).await {
+            Ok(_) => return Ok(()),
+            Err(ObservabilityError::NotFound(m)) if session_id == trace_id => m,
+            Err(e) => return Err(e),
+        };
+        let caller: uuid::Uuid = user_id
+            .parse()
+            .map_err(|_| ObservabilityError::Internal("invalid user id in claims".into()))?;
+        let owned: Option<i32> = sqlx::query_scalar(
+            r#"SELECT 1 FROM flows
+               WHERE flow_id = $1 AND session_id = $1 AND user_id = $2
+               LIMIT 1"#,
+        )
+        .bind(trace_id)
+        .bind(caller)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|e| ObservabilityError::Internal(e.to_string()))?;
+        owned.map(|_| ()).ok_or(ObservabilityError::NotFound(refused))
+    }
+
     pub async fn authorize_session_access(
         &self,
         session_id: &str,
@@ -2354,7 +2391,7 @@ impl ObservabilityService {
             .spans
             .retain(|span| seen_spans.insert(span.span_id.clone()));
         let project_session_id = self.trace_session_id(trace_id, &trace).await?;
-        self.authorize_session(&project_session_id, user_id, "trace")
+        self.authorize_trace(trace_id, &project_session_id, user_id, "trace")
             .await?;
 
         let from_sql = sql_cost.is_some();
@@ -2459,7 +2496,8 @@ impl ObservabilityService {
                 }
                 other => other,
             })?;
-        self.authorize_session(&session_id, user_id, "span").await?;
+        self.authorize_trace(trace_id, &session_id, user_id, "span")
+            .await?;
         let details = if from_sql {
             let span = trace
                 .spans

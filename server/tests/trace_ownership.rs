@@ -220,3 +220,38 @@ async fn an_agent_tag_does_not_put_a_trace_into_another_users_session() {
 
     f.server.cleanup().await;
 }
+
+/// A passthrough call through the agent proxy (an agent's JSON or MCP door) names no
+/// conversation: the flow is its own session and no `chat_sessions` row exists. Its owner
+/// could not open it, nor any span in it, so the trace id such an agent hands back pointed
+/// at nothing. The flow's owner now can; nobody else gains anything.
+#[tokio::test]
+#[serial]
+async fn the_owner_can_open_a_single_run_trace() {
+    let f = fixture().await;
+
+    let (status, body) = get_as(
+        &f.server,
+        f.alice,
+        &format!("/api/observability/trace/{ALICE_UNINDEXED_TRACE}"),
+    )
+    .await;
+    assert_eq!(status, 200, "the owner cannot open her own trace: {body}");
+    let (status, body) = get_as(
+        &f.server,
+        f.alice,
+        &format!("/api/observability/span/{ALICE_UNINDEXED_TRACE}/2222222222222222"),
+    )
+    .await;
+    assert_eq!(status, 200, "the owner cannot open a span of it: {body}");
+
+    for path in [
+        format!("/api/observability/trace/{ALICE_UNINDEXED_TRACE}"),
+        format!("/api/observability/span/{ALICE_UNINDEXED_TRACE}/2222222222222222"),
+    ] {
+        let (status, body) = get_as(&f.server, f.mallory, &path).await;
+        assert_eq!(status, 404, "{path}: {body}");
+    }
+
+    f.server.cleanup().await;
+}
