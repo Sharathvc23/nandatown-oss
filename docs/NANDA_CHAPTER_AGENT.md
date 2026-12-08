@@ -129,6 +129,25 @@ nandatown Lab scenarios with our layers, each with its failing control
   answer is true, or that the hosted agent's image is the one built from this branch beyond the
   tag `nasiko deploy` pushed.
 
+* **Streaming, live, 2026-12-08.** `nanda-chapter:0.1.9` declares `streaming: true` and answers
+  `SendStreamingMessage` / `message/stream` with the model's own pieces as one artifact sent in
+  appended chunks, the last marked `lastChunk`. Any other request gets the same artifact in one
+  part. The two are kept apart because the readers differ: the runtime's orchestrator joins every
+  streamed artifact text it sees (`read_event`, it does not treat `append: false` as a replace),
+  while Path reads the first text part of a stored artifact as the answer.
+
+  | Check, through the hosted ingress | Result |
+  |---|---|
+  | `SendStreamingMessage` | `text/event-stream`, 49 chunks, first at 3.40 s, last at 4.35 s, then `COMPLETED`; joined text is the answer |
+  | `SendMessage` | `application/json`, one artifact, one part |
+  | Path `a2a-answer@0.1`, unpinned | PASSED, 5 of 6; bundle re-verifies; no token in it |
+
+  The chunk times are stamped on arrival at the client, so the ingress and Railway's edge pass the
+  stream through rather than buffering it. One piece is held back so that the final chunk can
+  carry `lastChunk`; a reader is one model token behind, never a whole answer. Of the runtime's
+  sample agents, 20 of 29 declare `streaming: true`; `assistant-agent` among them joins its model
+  stream and sends one artifact.
+
 ## The tool user
 
 A remote tool's credential travels with every run of the package, so it is not the admin token.

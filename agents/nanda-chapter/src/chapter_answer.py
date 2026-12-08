@@ -24,14 +24,15 @@ from __future__ import annotations
 import json
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any, AsyncIterator, Callable
 
 MAX_QUESTION_CHARS = 2000
 MAX_ANSWER_CHARS = 4000
 REMEMBERED_REQUESTS = 1000
 
-# (system prompt, question, trace headers to carry onto the model call) -> answer
-Model = Callable[[str, str, dict[str, str]], Awaitable[str]]
+# (system prompt, question, trace headers to carry onto the model call) -> the answer,
+# piece by piece as the model produces it
+Model = Callable[[str, str, dict[str, str]], AsyncIterator[str]]
 
 
 class Refusal(Exception):
@@ -107,27 +108,71 @@ class ChapterAnswerer:
 
     async def reply(self, text: str,
                     trace: dict[str, str] | None = None) -> Reply:
+        """The whole reply at once."""
+        structured = _parse(text)[1] is not None
+        return Reply("".join([piece async for piece in self.pieces(text, trace)]),
+                     structured)
+
+    async def pieces(self, text: str,
+                     trace: dict[str, str] | None = None) -> AsyncIterator[str]:
+        """The reply as it is produced.
+
+        A plain question streams the model's own pieces. A structured request is one
+        piece: its JSON is only valid whole, and a remembered request_id has nothing
+        to stream. Every refusal is raised before the first piece.
+        """
         question, request_id = _parse(text)
         if len(question) > MAX_QUESTION_CHARS:
             raise Refusal(f"question longer than {MAX_QUESTION_CHARS}"
                           " characters")
-        if request_id is not None and request_id in self._answers:
+        if request_id is None:
+            async for piece in self._answer(question, trace or {}):
+                yield piece
+            return
+        if request_id in self._answers:
             asked, answer = self._answers[request_id]
             if asked != question:
                 raise Refusal("request_id already answered a different"
                               " question")
             self._answers.move_to_end(request_id)
-            return Reply(self._encode(request_id, answer), True)
-        answer = (await self._model(self._prompt, question, trace or {})).strip()
-        if not answer:
+        else:
+            answer = "".join([p async for p in self._answer(question, trace or {})])
+            self._answers[request_id] = (question, answer)
+            while len(self._answers) > self._remembered:
+                self._answers.popitem(last=False)
+        yield self._encode(request_id, answer)
+
+    async def _answer(self, question: str,
+                      trace: dict[str, str]) -> AsyncIterator[str]:
+        """The model's answer, stripped and cut at MAX_ANSWER_CHARS, as it arrives.
+
+        Leading whitespace is dropped and trailing whitespace is held back until more
+        text follows, so the joined pieces equal the stripped answer exactly. An answer
+        with no text is a refusal, raised before anything is yielded.
+        """
+        sent = 0
+        held = ""
+        stream = self._model(self._prompt, question, trace)
+        try:
+            async for chunk in stream:
+                text = held + chunk
+                body = text.rstrip()
+                held = text[len(body):]
+                if sent == 0:
+                    body = body.lstrip()
+                if not body:
+                    continue
+                body = body[:MAX_ANSWER_CHARS - sent]
+                sent += len(body)
+                yield body
+                if sent >= MAX_ANSWER_CHARS:
+                    break
+        finally:
+            close = getattr(stream, "aclose", None)
+            if close is not None:
+                await close()
+        if sent == 0:
             raise Refusal("the model returned no answer")
-        answer = answer[:MAX_ANSWER_CHARS]
-        if request_id is None:
-            return Reply(answer, False)
-        self._answers[request_id] = (question, answer)
-        while len(self._answers) > self._remembered:
-            self._answers.popitem(last=False)
-        return Reply(self._encode(request_id, answer), True)
 
     @staticmethod
     def _encode(request_id: str, answer: str) -> str:

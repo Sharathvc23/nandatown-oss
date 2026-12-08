@@ -43,7 +43,7 @@ def build_card(snapshot: dict, url: str) -> AgentCard:
         version=snapshot.get("agent_version", "0.1.0"),
         default_input_modes=["text/plain", "application/json"],
         default_output_modes=["text/plain", "application/json"],
-        capabilities=AgentCapabilities(streaming=False),
+        capabilities=AgentCapabilities(streaming=True),
         skills=[AgentSkill(
             id="answer",
             name="Answer questions about the chapter",

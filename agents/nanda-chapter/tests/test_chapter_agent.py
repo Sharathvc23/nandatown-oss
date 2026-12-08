@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -107,16 +108,31 @@ def test_the_checked_in_snapshot_still_verifies():
 
 # --- the answerer ----------------------------------------------------------
 
+def words(text: str) -> list[str]:
+    """How a model streams: a word and the space after it, one piece at a time."""
+    return re.findall(r"\S+\s*|\s+", text)
+
+
 class Model:
+    """A streaming model: each answer comes out a word at a time."""
+
     def __init__(self, answers=("An answer.",)):
         self.answers = list(answers)
         self.calls: list[tuple[str, str]] = []
         self.traces: list[dict] = []
+        self.closed = 0
 
-    async def __call__(self, system: str, question: str, trace: dict) -> str:
+    def __call__(self, system: str, question: str, trace: dict):
         self.calls.append((system, question))
         self.traces.append(trace)
-        return self.answers[min(len(self.calls), len(self.answers)) - 1]
+        return self._stream(self.answers[min(len(self.calls), len(self.answers)) - 1])
+
+    async def _stream(self, answer: str):
+        try:
+            for piece in words(answer):
+                yield piece
+        finally:
+            self.closed += 1
 
 
 FACTS = {"chapter_name": "@test NANDA Chapter"}
@@ -366,6 +382,7 @@ def test_json_ask_reports_a_model_failure_as_502():
     class Broken:
         async def __call__(self, *a):
             raise RuntimeError("router said no")
+            yield  # an async generator, like the router's stream
     resp = _ask(Broken(), {"question": "q?"})
     assert (resp.status_code, resp.json()) == (502, {"error": "model_unavailable"})
 
@@ -381,3 +398,179 @@ def test_json_ask_is_not_mounted_without_a_source():
             return await http.post("/api/v1/ask", json={"question": "q?"})
 
     assert run(go()).status_code in (404, 405)
+
+
+# --- streaming ----------------------------------------------------------------
+
+def pieces(answerer, text):
+    async def go():
+        return [p async for p in answerer.pieces(text)]
+    return run(go())
+
+
+def test_a_plain_answer_streams_and_joins_to_the_stripped_answer():
+    model = Model(["  Join by POST /api/members.  Closed now.   "])
+    got = pieces(ChapterAnswerer(FACTS, model), "how do I join?")
+    assert len(got) > 1, "a plain answer must arrive in more than one piece"
+    assert "".join(got) == "Join by POST /api/members.  Closed now."
+    assert all(p.strip() for p in got), "no whitespace-only piece is sent"
+
+
+def test_a_structured_answer_is_one_piece_even_when_the_model_streams():
+    model = Model(["Join by POST /api/members."])
+    got = pieces(ChapterAnswerer(FACTS, model),
+                 json.dumps({"question": "q?", "request_id": "r"}))
+    assert len(got) == 1
+    assert json.loads(got[0]) == {"request_id": "r",
+                                  "answer": "Join by POST /api/members."}
+
+
+def test_a_streamed_answer_is_cut_at_the_limit_and_the_model_stream_closed():
+    model = Model(["word " * MAX_ANSWER_CHARS])
+    got = pieces(ChapterAnswerer(FACTS, model), "q?")
+    assert len("".join(got)) == MAX_ANSWER_CHARS
+    assert model.closed == 1
+
+
+def test_a_whitespace_only_stream_is_a_refusal_before_any_piece():
+    with pytest.raises(Refusal):
+        pieces(ChapterAnswerer(FACTS, Model(["   \n  "])), "q?")
+
+
+def _sse(app, method: str, text: str, version: str = "1.0") -> list[dict]:
+    if version == "1.0":
+        message = {"messageId": str(uuid.uuid4()), "role": "ROLE_USER",
+                   "parts": [{"text": text}]}
+        headers = {"A2A-Version": "1.0"}
+    else:
+        message = {"messageId": str(uuid.uuid4()), "role": "user",
+                   "kind": "message", "parts": [{"kind": "text", "text": text}]}
+        headers = {}
+    body = {"jsonrpc": "2.0", "id": 1, "method": method,
+            "params": {"message": message}}
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://agent.test") as http:
+            resp = await http.post("/", json=body, headers=headers)
+            assert resp.headers["content-type"].startswith("text/event-stream")
+            return [json.loads(line[5:]) for line in resp.text.splitlines()
+                    if line.startswith("data:")]
+
+    return run(go())
+
+
+def _app(model):
+    main = _load_main()
+    return main.build_app(ChapterAnswerer(FACTS, model),
+                          main.build_card({"facts": FACTS}, "http://agent.test/"))
+
+
+def test_the_card_says_it_streams():
+    out = _wire(Model(), "q?")
+    assert out["card"]["capabilities"]["streaming"] is True
+
+
+def test_over_a2a_a_streaming_request_gets_the_answer_in_appended_chunks():
+    answer = "Admission is closed while the chapter is built."
+    events = [e["result"] for e in _sse(_app(Model([answer])),
+                                        "SendStreamingMessage", "can I join?")]
+    chunks = [e["artifactUpdate"] for e in events if "artifactUpdate" in e]
+    assert len(chunks) == len(words(answer)) > 1
+    assert len({c["artifact"]["artifactId"] for c in chunks}) == 1
+    assert [bool(c.get("append")) for c in chunks] == [False] + [True] * (len(chunks) - 1)
+    assert [bool(c.get("lastChunk")) for c in chunks] == [False] * (len(chunks) - 1) + [True]
+    assert "".join(c["artifact"]["parts"][0]["text"] for c in chunks) == answer
+    assert events[-1]["statusUpdate"]["status"]["state"] == "TASK_STATE_COMPLETED"
+
+
+def test_a2a_0_3_message_stream_streams_too():
+    answer = "Admission is closed while the chapter is built."
+    events = [e["result"] for e in _sse(_app(Model([answer])), "message/stream",
+                                        "can I join?", version="0.3")]
+    chunks = [e for e in events if e.get("kind") == "artifact-update"]
+    assert len(chunks) > 1
+    assert "".join(c["artifact"]["parts"][0]["text"] for c in chunks) == answer
+    assert chunks[-1].get("lastChunk") is True
+    assert events[-1]["status"]["state"] == "completed"
+
+
+def test_a_non_streaming_request_still_gets_one_whole_part():
+    # Path reads the first text part as the answer: streaming must not split it.
+    answer = "Admission is closed while the chapter is built."
+    task = _wire(Model([answer]), "can I join?")["rpc"]["result"]["task"]
+    [artifact] = task["artifacts"]
+    assert [p["text"] for p in artifact["parts"]] == [answer]
+
+
+def test_a_refusal_over_a_stream_is_rejected_with_no_chunk():
+    events = [e["result"] for e in _sse(_app(Model()), "SendStreamingMessage", "   ")]
+    assert not [e for e in events if "artifactUpdate" in e]
+    assert events[-1]["statusUpdate"]["status"]["state"] == "TASK_STATE_REJECTED"
+
+
+def test_a_stream_cut_by_the_model_ends_failed_not_completed():
+    class Dies:
+        calls = 0
+
+        async def __call__(self, *a):
+            yield "Admission "
+            yield "is "
+            raise RuntimeError("router dropped the stream")
+
+    events = [e["result"] for e in _sse(_app(Dies()), "SendStreamingMessage", "q?")]
+    states = [e["statusUpdate"]["status"]["state"] for e in events if "statusUpdate" in e]
+    assert states[-1] == "TASK_STATE_FAILED"
+    assert "TASK_STATE_COMPLETED" not in states
+
+
+def test_the_first_chunk_is_sent_before_the_model_finishes():
+    """The point of streaming: a reader sees text while the model is still writing.
+
+    One piece is held back so the last chunk can be marked last, so a piece goes out
+    when the next one arrives: one model token behind, never the whole answer.
+    """
+    from a2a.server.agent_execution import RequestContext
+    from a2a.server.context import ServerCallContext
+    from a2a.types import Message, Part, Role, SendMessageRequest
+    from agent_executor import ChapterExecutor
+
+    release = asyncio.Event()
+
+    class Slow:
+        async def __call__(self, *a):
+            yield "First "
+            yield "second "
+            await release.wait()
+            yield "third."
+
+    class Queue:
+        def __init__(self):
+            self.events = []
+
+        async def enqueue_event(self, event):
+            self.events.append(event)
+
+    async def go():
+        message = Message(message_id="m", role=Role.ROLE_USER, parts=[Part(text="q?")])
+        call = ServerCallContext(state={"method": "SendStreamingMessage", "headers": {}})
+        context = RequestContext(call_context=call,
+                                 request=SendMessageRequest(message=message))
+        queue = Queue()
+        execution = asyncio.create_task(
+            ChapterExecutor(ChapterAnswerer(FACTS, Slow())).execute(context, queue))
+        for _ in range(100):
+            if any(type(e).__name__ == "TaskArtifactUpdateEvent" for e in queue.events):
+                break
+            await asyncio.sleep(0.01)
+        early = [e for e in queue.events if type(e).__name__ == "TaskArtifactUpdateEvent"]
+        release.set()
+        await execution
+        return early, queue.events
+
+    early, events = run(go())
+    assert [e.artifact.parts[0].text for e in early] == ["First"], (
+        "the first piece must reach the queue while the model is still blocked")
+    chunks = [e for e in events if type(e).__name__ == "TaskArtifactUpdateEvent"]
+    assert [c.artifact.parts[0].text for c in chunks] == ["First", " second", " third."]
+    assert chunks[-1].last_chunk and not chunks[0].last_chunk

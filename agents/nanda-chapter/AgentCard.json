@@ -4,7 +4,7 @@
     "chat_agent": false,
     "pushNotifications": false,
     "stateTransitionHistory": false,
-    "streaming": false
+    "streaming": true
   },
   "defaultInputModes": [
     "text/plain",
@@ -44,5 +44,5 @@
   ],
   "transport": "http",
   "url": "http://localhost:8000/",
-  "version": "0.1.8"
+  "version": "0.1.9"
 }
