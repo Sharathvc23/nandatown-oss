@@ -486,11 +486,22 @@ async fn main() {
         .merge(a2a_server::jsonrpc::jsonrpc_router(handler.clone()))
         .merge(a2a_server::agent_card::agent_card_router(card_producer));
 
-    tracing::info!("Paper Research Assistant listening on 0.0.0.0:{port}");
-
-    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
-        .await
-        .expect("failed to bind");
+    // `[::]` where the host has IPv6 (Linux then takes IPv4 on it too), else `0.0.0.0`:
+    // Railway's private network can be IPv6-only, where an agent on 0.0.0.0 is
+    // unreachable, while a Docker network without IPv6 cannot bind `[::]` at all.
+    let listener = match tokio::net::TcpListener::bind(format!("[::]:{port}")).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            tracing::info!(error = %e, "no IPv6 here, binding 0.0.0.0");
+            tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
+                .await
+                .expect("failed to bind")
+        }
+    };
+    tracing::info!(
+        "Paper Research Assistant listening on {}",
+        listener.local_addr().expect("bound listener has an address")
+    );
 
     axum::serve(listener, app).await.expect("server failed");
 }
