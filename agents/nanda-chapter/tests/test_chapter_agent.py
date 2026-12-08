@@ -310,3 +310,74 @@ def test_a2a_0_3_message_send_is_answered_too():
     [artifact] = task["artifacts"]
     assert json.loads(artifact["parts"][0]["text"]) == {
         "request_id": "r-03", "answer": "Closed admission."}
+
+
+# --- the JSON door webagentica's remote tool calls ---------------------------
+
+SOURCE = {"facts": {"chapter_name": "@test NANDA Chapter",
+                    "chapter_did": "did:key:z6MkTest",
+                    "chapter_url": URL},
+          "sha256": "a" * 64}
+
+
+def _ask(model, body, headers=None):
+    main = _load_main()
+    app = main.build_app(ChapterAnswerer(SOURCE["facts"], model),
+                         main.build_card(SOURCE, "http://agent.test/"), SOURCE)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://agent.test") as http:
+            kw = {"content": body} if isinstance(body, (bytes, str)) \
+                else {"json": body}
+            return await http.post("/api/v1/ask", headers=headers or {}, **kw)
+
+    return run(go())
+
+
+def test_json_ask_answers_and_names_its_signed_source():
+    model = Model(["Admission is closed."])
+    tp = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    resp = _ask(model, {"question": "can I join?"}, {"traceparent": tp})
+    assert resp.status_code == 200
+    assert resp.json() == {"answer": "Admission is closed.",
+                           "chapter": {"name": "@test NANDA Chapter",
+                                       "did": "did:key:z6MkTest",
+                                       "url": URL},
+                           "facts_sha256": "a" * 64}
+    assert model.calls[0][1] == "can I join?"
+    assert model.traces == [{"traceparent": tp}]
+
+
+@pytest.mark.parametrize("body", [
+    b"not json", {"question": ""}, {"question": 3},
+    {"question": "q?", "request_id": "r"}, ["q?"],
+    {"question": "q" * (MAX_QUESTION_CHARS + 1)},
+])
+def test_json_ask_refuses_malformed_requests_without_a_model_call(body):
+    model = Model()
+    resp = _ask(model, body)
+    assert resp.status_code == 400
+    assert "error" in resp.json()
+    assert model.calls == []
+
+
+def test_json_ask_reports_a_model_failure_as_502():
+    class Broken:
+        async def __call__(self, *a):
+            raise RuntimeError("router said no")
+    resp = _ask(Broken(), {"question": "q?"})
+    assert (resp.status_code, resp.json()) == (502, {"error": "model_unavailable"})
+
+
+def test_json_ask_is_not_mounted_without_a_source():
+    main = _load_main()
+    app = main.build_app(ChapterAnswerer(FACTS, Model()),
+                         main.build_card({"facts": FACTS}, "http://agent.test/"))
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://agent.test") as http:
+            return await http.post("/api/v1/ask", json={"question": "q?"})
+
+    assert run(go()).status_code in (404, 405)
