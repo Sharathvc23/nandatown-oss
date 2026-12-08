@@ -120,10 +120,13 @@ async fn main() {
         }
         // One Railway service per agent, in this control plane's own project (see
         // `nasiko_runtime::railway`). A missing credential or project stops the boot.
-        "railway" => Arc::new(
+        // Wrapped in the same injector stack as Docker, so a Railway agent gets the OTEL_*
+        // variables and MCP_GATEWAY_URL too; unwrapped, it silently got neither.
+        "railway" => Arc::new(nasiko_server::runtime::instrument(
             nasiko_runtime::railway::RailwayRuntime::from_env()
                 .unwrap_or_else(|e| panic!("AGENT_RUNTIME=railway: {e}")),
-        ),
+            &config,
+        )),
         _ => Arc::new(
             nasiko_server::runtime::build_docker_runtime(&config, db.clone(), oci_storage.clone())
                 .await
