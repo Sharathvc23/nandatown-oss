@@ -40,15 +40,25 @@ nandatown Lab scenarios with our layers, each with its failing control
   | `lone_observer` | PASSED | `lone_observer_single` | FAILED |
   | `registry_operator_rewrite` | PASSED | `registry_operator_rewrite_owned` | FAILED |
 
+* **Path through the runtime's ingress, 2026-12-08.** `a2a-answer@0.1`, `--bearer-env`, the model
+  reached only through the runtime's router (Anthropic). Every bundle re-verifies, and none
+  contains the bearer token:
+
+  | Run | Verdict | Stages |
+  |---|---|---|
+  | card digest pinned (`sha256:e1c138c2…`) | PASSED | 6 of 6 |
+  | control: wrong pin | FAILED at `descriptor_consistency` | 2 of 6 |
+  | unpinned | PASSED | 5 of 6, descriptor not tested |
+
+  Path checks the answer's shape, not its truth. Read by hand, the answer to "how does an agent
+  join, and how does it sign requests?" matches the signed facts: register is
+  `POST /api/members (auth: none)`, admission is closed, and the canonical string is quoted whole.
+
 ## Not done
 
-1. A model provider for the router. The key goes in the environment variable
-   `ANTHROPIC_API_KEY`; the runtime reads it as `PLATFORM_ANTHROPIC_API_KEY`
-   with `DEFAULT_PROVIDER=anthropic`.
-2. Path `a2a-answer@0.1` through the ingress, bundle verified.
-3. webagentica: fork, chapter `agent.pkg`, run in `agentpkg` and the Chrome runtime. Remote tools
+1. webagentica: fork, chapter `agent.pkg`, run in `agentpkg` and the Chrome runtime. Remote tools
    need public HTTPS on 443, so the live leg needs this runtime on a public Docker host.
-4. Turn off Town 2 observer, concierge and Path test-on-join on the five chapters.
+2. Turn off Town 2 observer, concierge and Path test-on-join on the five chapters.
 
 ## Bring-up in a cloud session (proxy-terminated TLS)
 
@@ -72,6 +82,7 @@ SWAGGER_UI_DOWNLOAD_URL=file:///path/swagger-ui-v5.17.14.zip cargo build -p nasi
 #   DEFAULT_PROVIDER=anthropic
 #   DEFAULT_MODEL=<a Claude model id>
 #   PLATFORM_ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY   (exported at launch, never written to a file)
+# An inherited ANTHROPIC_BASE_URL (the SDK convention, no /v1) is normalized to .../v1.
 cd server && set -a && . ./.env && set +a \
   && PLATFORM_ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" ../target/debug/nasiko-server
 
@@ -97,6 +108,16 @@ nasiko deploy agents/nanda-chapter --name nanda-chapter -y
 * **Every model call must carry the flow's `traceparent`.** The router refuses one without it
   (`403 traceparent missing`). The agent copies the inbound `traceparent`/`tracestate` onto its
   model call.
+
+* **The router appends a brevity directive to every model call** unless the agent opts out of
+  compression. It truncated the canonical signing string mid-quote. This agent quotes protocol
+  strings exactly, so it is opted out after deploy:
+  `curl -X PUT -H "Authorization: Bearer $TOKEN" -d '{"compress_enabled": false}' .../api/agents/<id>`.
+* **Path speaks A2A 0.3 (`message/send`); a2a-sdk 1.x serves `SendMessage`.** The agent enables
+  the SDK's 0.3 compatibility so both dialects reach the same handler.
+* **`ANTHROPIC_BASE_URL` was taken to include `/v1`.** The Anthropic SDKs set it to the bare
+  origin, so every call went to `/messages` and got an empty 404. The router now adds `/v1` to a
+  bare origin, as it already did for the OpenAI base.
 
 Through the ingress, before a provider key: a malformed structured request is
 `TASK_STATE_REJECTED` by the agent with no model call; a question reaches the router, passes the

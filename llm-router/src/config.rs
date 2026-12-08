@@ -458,10 +458,10 @@ impl GatewayConfig {
                 &d.openai_api_base,
             )),
             openai_max_tools: env_parse_first(&["OPENAI_MAX_TOOLS"], d.openai_max_tools),
-            anthropic_api_base: env_or_first(
+            anthropic_api_base: normalize_anthropic_base(&env_or_first(
                 &["ANTHROPIC_BASE_URL", "ANTHROPIC_API_BASE"],
                 &d.anthropic_api_base,
-            ),
+            )),
             gemini_api_base: env_or_first(
                 &["GOOGLE_GEMINI_BASE_URL", "GEMINI_API_BASE"],
                 &d.gemini_api_base,
@@ -759,6 +759,16 @@ pub fn normalize_openai_base(raw: &str) -> String {
     }
 }
 
+/// The Anthropic API base the provider appends `/messages` to, from an env value.
+///
+/// `ANTHROPIC_BASE_URL` is the Anthropic SDKs' variable, and there it is the bare origin
+/// (`https://api.anthropic.com`); the SDK adds `/v1` itself. Taken verbatim, that value made
+/// every call `POST https://api.anthropic.com/messages`, a 404 with an empty body. A bare
+/// origin gets `/v1`; a base that already carries a path (a gateway, `.../v1`) is kept.
+pub fn normalize_anthropic_base(raw: &str) -> String {
+    normalize_openai_base(raw)
+}
+
 /// Select a platform key from explicit platform and generic keys. Empty strings
 /// count as unset. When `fallback` is true, prefer platform then fall back to
 /// generic; when false, use only the platform key.
@@ -794,6 +804,22 @@ fn env_platform_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalize_anthropic_base_follows_the_sdk_convention() {
+        assert_eq!(
+            normalize_anthropic_base("https://api.anthropic.com"),
+            "https://api.anthropic.com/v1"
+        );
+        assert_eq!(
+            normalize_anthropic_base("https://api.anthropic.com/v1/"),
+            "https://api.anthropic.com/v1"
+        );
+        assert_eq!(
+            normalize_anthropic_base("https://gateway.example/anthropic/v1"),
+            "https://gateway.example/anthropic/v1"
+        );
+    }
 
     #[test]
     fn normalize_openai_base_adds_v1_to_bare_origin() {

@@ -274,3 +274,39 @@ def test_no_inbound_trace_context_sends_none():
     model = Model()
     _wire(model, "who runs this chapter?")
     assert model.traces == [{}]
+
+
+def test_facts_are_rendered_as_quotable_lines():
+    from chapter_answer import system_prompt
+    prompt = system_prompt({
+        "signing": {"canonical": "{METHOD}:{url_path}:{body}:{agent_id}"
+                                 ":{timestamp}:{nonce}"},
+        "endpoints": {"register": "POST /api/members (auth: none)"},
+        "profiles": ["core", "member"]})
+    assert ("signing.canonical: {METHOD}:{url_path}:{body}:{agent_id}"
+            ":{timestamp}:{nonce}") in prompt
+    assert "endpoints.register: POST /api/members (auth: none)" in prompt
+    assert "profiles: core, member" in prompt
+
+
+def test_a2a_0_3_message_send_is_answered_too():
+    main = _load_main()
+    model = Model(["Closed admission."])
+    app = main.build_app(ChapterAnswerer(FACTS, model),
+                         main.build_card({"facts": FACTS}, "http://agent.test/"))
+    body = {"jsonrpc": "2.0", "id": 1, "method": "message/send",
+            "params": {"message": {"messageId": "m-03", "role": "user",
+                                   "kind": "message",
+                                   "parts": [{"kind": "text", "text": json.dumps(
+                                       {"question": "q?", "request_id": "r-03"})}]}}}
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://agent.test") as http:
+            return (await http.post("/", json=body)).json()
+
+    task = run(go())["result"]
+    assert task["status"]["state"] == "completed"
+    [artifact] = task["artifacts"]
+    assert json.loads(artifact["parts"][0]["text"]) == {
+        "request_id": "r-03", "answer": "Closed admission."}

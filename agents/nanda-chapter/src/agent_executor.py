@@ -66,7 +66,7 @@ def router_model() -> "callable":
     async def ask(system: str, question: str,
                   trace: dict[str, str] | None = None) -> str:
         resp = await client.chat.completions.create(
-            model=model, max_tokens=400, extra_headers=trace or None,
+            model=model, max_tokens=600, extra_headers=trace or None,
             messages=[{"role": "system", "content": system},
                       {"role": "user", "content": question}])
         return resp.choices[0].message.content or ""

@@ -61,7 +61,10 @@ def build_app(answerer: ChapterAnswerer, card: AgentCard) -> Starlette:
                                     task_store=make_task_store(),
                                     agent_card=card)
     routes = (create_agent_card_routes(card)
-              + create_jsonrpc_routes(handler, rpc_url="/"))
+              # Both dialects on one door: A2A 1.x SendMessage, and 0.3 message/send,
+              # which nandatown's Path client and older peers speak.
+              + create_jsonrpc_routes(handler, rpc_url="/",
+                                      enable_v0_3_compat=True))
     app = Starlette(routes=routes)
     install_shutdown_hooks(app)
     return app
