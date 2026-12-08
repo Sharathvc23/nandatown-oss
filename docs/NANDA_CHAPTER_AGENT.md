@@ -148,6 +148,62 @@ nandatown Lab scenarios with our layers, each with its failing control
   sample agents, 20 of 29 declare `streaming: true`; `assistant-agent` among them joins its model
   stream and sends one artifact.
 
+* **Traces, live, 2026-12-08.** The runtime project on Railway now runs `otel-collector`,
+  `tempo` and `loki` (Tempo and Loki on volumes; listeners on `[::]` for the IPv6 private
+  network). The server carries `OTEL_COLLECTOR_ENDPOINT`, `OTEL_EXPORTER_OTLP_ENDPOINT`,
+  `TEMPO_URL`, `LOKI_URL` and `MCP_GATEWAY_PUBLIC_URL`. Two bugs stood between that and a
+  traced agent, both fixed here: `AGENT_RUNTIME=railway` built the backend without the injector
+  stack, so Railway agents got no `OTEL_*` and no `MCP_GATEWAY_URL` (6587ebc); and a newly
+  created Railway service was not reliably deployed at all (f3c1d0b).
+
+  `nanda-chapter:0.1.10` exports traces and logs to the injected collector (`src/telemetry.py`,
+  pinned packages, no best-effort fallback). One question through the ingress, read back from
+  `GET /api/observability/trace/7dfc44d38885c44a97c0f1856cbcc0d6` (UI: `/sessions/ses_168bbf98…`):
+
+  ```
+  a2a.proxy (runtime)                        4033 ms
+    POST / (agent)                           3747 ms
+    chapter.answer                           3291 ms   outcome=answered, chunks=1
+      chat claude-haiku-5-5                  3283 ms   1243 in / 554 out
+        request -> gen_ai.chat (router)
+  58 spans, priced by the runtime at $0.000833
+  ```
+
+* **MCP, live, 2026-12-08.** The agent serves `/mcp` (stateless Streamable HTTP, one read-only
+  tool, `ask`, the same answerer as the A2A and JSON doors). It is registered with the runtime's
+  gateway as connector `nanda-chapter-bayarea` (`996a74a5…`), URL
+  `https://runtime.stellarminds.ai/api/agents/<id>/mcp`, `auth_type: bearer`. Storing the
+  credential made the gateway call `/mcp` through the ingress and verify it; the connector is
+  `active` and the gateway lists `ask` for any agent it is granted to.
+
+  The consumer is the runtime's own `paper` template agent, deployed unchanged apart from an
+  IPv6 bind (22f5f55) and granted the connector. Asked to use the chapter's tool:
+
+  | | Result |
+  |---|---|
+  | before b11032e | `paper` got the chapter's answer, then its next model call was `403 traceparent does not resolve to a live flow` |
+  | after b11032e | `COMPLETED` in 13.6 s; trace `4c8e9e07…` (UI: `/sessions/ses_979b7d76…`), 43 spans, $0.003296 |
+
+  ```
+  a2a.proxy (runtime) -> a2a.execute (paper)
+    ChatCompletion                              2638 in / 73 out
+    996a74a554924871__ask (gateway tools/call)
+      mcp.backend nanda-chapter-bayarea
+        a2a.proxy (runtime) -> POST /mcp (chapter) -> chapter.answer -> chat (router)
+    ChatCompletion, then a second ask, then the answer
+  ```
+
+  The 403 was the proxy's: the gateway's call came back in through the ingress under `paper`'s
+  traceparent with a user credential, so the proxy took it for a top-level request, re-opened the
+  running flow and completed it when the chapter answered. `open_flow` now says whether the flow
+  was already running, and the proxy completes only a flow it opened.
+
+  Not established: the connector's credential is the admin's session token (it must be the same
+  user as the flow, or the ingress refuses the inner hop as a foreign flow), so it lapses when
+  that token does, in about a week, or on a password change. The chapter agent serves MCP but
+  calls no gateway tools itself; it answers from its signed facts by design. Loki receives the
+  agent's logs per the collector config; reading them back by trace id was not checked.
+
 ## The tool user
 
 A remote tool's credential travels with every run of the package, so it is not the admin token.
