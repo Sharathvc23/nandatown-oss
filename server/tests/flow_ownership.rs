@@ -259,10 +259,24 @@ async fn opening_a_flow_never_succeeds_for_another_users_flow() {
         "a refused open must not touch the row"
     );
 
-    // The owner re-opens their own flow: running again, completion cleared.
-    nasiko_server::flows::open_flow(&server.db, new_flow(victim))
+    // The owner re-opens their own flow: running again, completion cleared, and this request
+    // owns it (a client reusing one traceparent across requests).
+    let reopened = nasiko_server::flows::open_flow(&server.db, new_flow(victim))
         .await
         .expect("the owner may re-open their own flow");
+    assert_eq!(reopened, nasiko_server::flows::Opened::Owned);
+    assert_eq!(
+        flow_row(&server, &flow_id).await,
+        (victim, "running".to_string())
+    );
+
+    // A second request on the flow while it runs — an agent's MCP tool call that came back in
+    // through the ingress — joins it and does not own it: completing it when that inner request
+    // ended would leave the outer agent's next model call with no live flow.
+    let joined = nasiko_server::flows::open_flow(&server.db, new_flow(victim))
+        .await
+        .expect("the owner may join their own running flow");
+    assert_eq!(joined, nasiko_server::flows::Opened::JoinedRunning);
     assert_eq!(
         flow_row(&server, &flow_id).await,
         (victim, "running".to_string())
@@ -270,7 +284,7 @@ async fn opening_a_flow_never_succeeds_for_another_users_flow() {
 
     // A flow id nobody has used yet is created for the caller.
     let fresh = Uuid::new_v4().simple().to_string();
-    nasiko_server::flows::open_flow(
+    let opened_fresh = nasiko_server::flows::open_flow(
         &server.db,
         nasiko_server::flows::NewFlow {
             flow_id: &fresh,
@@ -284,6 +298,7 @@ async fn opening_a_flow_never_succeeds_for_another_users_flow() {
     )
     .await
     .expect("a new flow opens");
+    assert_eq!(opened_fresh, nasiko_server::flows::Opened::Owned);
     assert_eq!(
         flow_row(&server, &fresh).await,
         (caller, "running".to_string())

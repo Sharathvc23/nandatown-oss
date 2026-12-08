@@ -1446,6 +1446,8 @@ async fn open_dispatch_flow(
     let (flow_id, user_id) = (flow.flow_id.to_string(), flow.user_id);
     crate::flows::open_flow(&state.db, flow)
         .await
+        // Dispatch marks its own flow's outcome whichever way the row was opened.
+        .map(|_| ())
         .map_err(|e| match e {
             crate::flows::OpenFlowError::ForeignFlow => foreign_flow_rejection(&flow_id, user_id),
             crate::flows::OpenFlowError::Db(e) => A2aDispatchError::Internal(e.to_string()),

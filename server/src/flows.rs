@@ -79,14 +79,17 @@ pub async fn flow_belongs_to_another(
 /// branch only updates a row whose `user_id` matches, and a row that doesn't match returns
 /// nothing. Never succeed for a flow that belongs to another user — see
 /// [`OpenFlowError::ForeignFlow`].
-pub async fn open_flow(db: &sqlx::PgPool, flow: NewFlow<'_>) -> Result<(), OpenFlowError> {
-    let opened: Option<String> = sqlx::query_scalar(
-        r#"INSERT INTO flows (flow_id, user_id, root_agent_id, root_agent_name, title, status, metadata, session_id)
+pub async fn open_flow(db: &sqlx::PgPool, flow: NewFlow<'_>) -> Result<Opened, OpenFlowError> {
+    // `prev` reads the row as it stood before this statement, so the RETURNING clause can say
+    // whether the flow was already running: NULL when this insert created it.
+    let opened: Option<(Option<String>,)> = sqlx::query_as(
+        r#"WITH prev AS (SELECT status FROM flows WHERE flow_id = $1)
+           INSERT INTO flows (flow_id, user_id, root_agent_id, root_agent_name, title, status, metadata, session_id)
            VALUES ($1, $2, $3, $4, $5, 'running', $6, $7)
            ON CONFLICT (flow_id) DO UPDATE
               SET status = 'running', completed_at = NULL
               WHERE flows.user_id = EXCLUDED.user_id
-           RETURNING flow_id"#,
+           RETURNING (SELECT status FROM prev)"#,
     )
     .bind(flow.flow_id)
     .bind(flow.user_id)
@@ -98,7 +101,24 @@ pub async fn open_flow(db: &sqlx::PgPool, flow: NewFlow<'_>) -> Result<(), OpenF
     .fetch_optional(db)
     .await
     .map_err(OpenFlowError::Db)?;
-    opened.map(|_| ()).ok_or(OpenFlowError::ForeignFlow)
+    match opened {
+        None => Err(OpenFlowError::ForeignFlow),
+        Some((Some(prev),)) if prev == "running" => Ok(Opened::JoinedRunning),
+        Some(_) => Ok(Opened::Owned),
+    }
+}
+
+/// What [`open_flow`] did with the row, which decides who may complete it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Opened {
+    /// Created here, or revived from a finished state (a client reusing one traceparent across
+    /// requests). This request owns the flow's completion.
+    Owned,
+    /// The flow was already running: an enclosing request on the same trace (for example an
+    /// agent whose MCP tool call reached another agent back through this ingress) owns it, and
+    /// completing it when this inner request ends would cut that request off mid-flight: its
+    /// next LLM or MCP call would find no live flow (FL-8).
+    JoinedRunning,
 }
 
 /// Record `agent_id` as a participant of `flow_id` — the durable fact that the

@@ -220,6 +220,9 @@ pub async fn agent_proxy(
     // An agent calling a peer is a leg of the *caller's* flow, not a chat of the user's: it
     // opens no session, persists no transcript and does not own (or complete) the flow.
     let agent_call = calling_agent.is_some();
+    // Whether this request completes the flow when it ends. Never an agent→agent leg (the flow
+    // is the calling agent's), and not a request that joined a flow already running.
+    let mut owns_flow = !agent_call;
     let prepared = if agent_call {
         prepare_agent_call(&state, body_bytes).await
     } else {
@@ -413,7 +416,8 @@ pub async fn agent_proxy(
         )
         .await;
         match opened {
-            Ok(()) => {}
+            Ok(crate::flows::Opened::Owned) => {}
+            Ok(crate::flows::Opened::JoinedRunning) => owns_flow = false,
             Err(crate::flows::OpenFlowError::ForeignFlow) => {
                 tracing::warn!(flow_id = %flow_ctx.flow_id, %user_id, "agent proxy: traceparent names another user's flow");
                 return Err(StatusCode::FORBIDDEN);
@@ -630,7 +634,7 @@ pub async fn agent_proxy(
             agent_id,
             flow_ctx.flow_id.clone(),
             claims.sub.parse::<Uuid>().ok(),
-            !agent_call,
+            owns_flow,
         );
         // `stream::unfold`, not `take_while`: `take_while`'s predicate only runs when a
         // NEW upstream chunk arrives, so an agent that emits the pausing event and then
@@ -801,7 +805,7 @@ pub async fn agent_proxy(
     // terminal-for-now status instead. Without this at all the direct-chat path's rows stayed
     // 'running' forever, which would poison the LLM router's active-flow attribution fallback (it
     // only looks at running flows).
-    if !is_paused && !agent_call {
+    if !is_paused && owns_flow {
         complete_flow(&state.db, &flow_ctx.flow_id);
     }
 
