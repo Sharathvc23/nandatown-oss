@@ -15,9 +15,9 @@ nandatown Lab scenarios with our layers, each with its failing control
 
 | Repo | Branch | What |
 |---|---|---|
-| Sharathvc23/nandatown-oss | `nanda/chapter-agent` | `agents/nanda-chapter`, `NASIKO_EXTRA_CA_FILE` for the router |
-| Sharathvc23/nandatown | `integration/chapters` | did:key, observers, path-card fix, v3 resolver, `a2a-answer@0.1`, `--bearer-env` |
-| Sharathvc23/webagentica | `nanda/chapter-package` | `scripts/nanda/chapter_package.py`, the chapter `agent.pkg` generator |
+| Sharathvc23/nandatown-oss | `nanda/chapter-agent` | `agents/nanda-chapter`, `NASIKO_EXTRA_CA_FILE` for the router, `AGENT_RUNTIME=railway` |
+| Sharathvc23/nandatown | `integration/chapters` | did:key, observers, path-card fix, v3 resolver, `a2a-answer@0.1`, `--bearer-env`, `--ca-file` |
+| Sharathvc23/webagentica | `nanda/chapter-package` | `scripts/nanda/chapter_package.py`, the chapter `agent.pkg` generator; Chrome CLI `--tool-credential` |
 
 ## Done and checked
 
@@ -76,13 +76,120 @@ nandatown Lab scenarios with our layers, each with its failing control
   The package does not show that the chapter signed it, or that the answer is true. Fixture mode
   replays the recorded answer and calls nothing.
 
+* **Hosted on runtime.stellarminds.ai, Railway backend, 2026-12-08.** This fork's server runs as
+  the `runtime` service on Railway with `AGENT_RUNTIME=railway`. `nasiko deploy` pushed
+  `nanda-chapter:0.1.8` to the runtime's own registry, and the runtime created the Railway service
+  `nasiko-c757a7e1-…` for it. Railway pulled the image with the per-agent pull credential, and the
+  agent was serving on `[::]:8000` within 30 seconds of the deploy. The runtime reached its card
+  over Railway's private IPv6 network. The runtime injected all of the agent's LLM wiring; nothing
+  was set by hand.
+
+  | Check, through `https://runtime.stellarminds.ai/api/agents/c757a7e1-…/` | Result |
+  |---|---|
+  | card, no token | `401` |
+  | `POST .../api/v1/ask`, admin token | `200`, bayarea's did, facts `57d581c0…`; router log: `agent_id=c757a7e1…`, provider `anthropic`, `compress_enabled=false` |
+  | same, tool user's token (below) | `200` |
+  | tool user's token on `/api/users` | `403` |
+  | tool user's token on another agent | `404` |
+  | Path `a2a-answer@0.1`, card pinned (`sha256:e868101e…`) | PASSED, 6 of 6 |
+  | Path control: wrong pin | FAILED at `descriptor_consistency`, 2 of 6 |
+  | Path unpinned | PASSED, 5 of 6 |
+
+  Every Path bundle re-verifies, and none contains the token. Path ran with
+  `--ca-file /root/.ccr/ca-bundle.crt`, because a cloud session's egress re-signs TLS and Path
+  reads no CA from the environment. The bundle records that file's sha256.
+
+* **webagentica, live, 2026-12-08.** The package was regenerated for the hosted agent's path, with
+  an answer recorded from it as the fixture, then signed and verified with the publisher key
+  pinned. The Chrome Agent Browser CLI ran it:
+
+  ```bash
+  CHAPTER_TOKEN=<tool user's session token> ANTHROPIC_API_KEY=... \
+  node dist/cli.js run chapter.signed.agent.pkg --mode live --model anthropic/<model> \
+    --input input.json --grants grants.json --approve-tool ask-chapter \
+    --tool-credential ask-chapter=CHAPTER_TOKEN --trust-key publisher.pub.pem --out run/
+  ```
+
+  | Run | Result |
+  |---|---|
+  | with `--tool-credential` | `completed`. One remote call to the hosted agent. `answer.md` differs from the signed fixture, so it is live. `source.json` names bayarea's did and facts `57d581c0…` |
+  | control: no credential | `failed` at node `ask`, `tool_error`, HTTP `401` from the ingress |
+
+  No output file contains the token or the Anthropic key. The run record shows **0 model calls by
+  the package**: `workflow.v0` here is one tool node, so the Chrome runtime binds the model
+  (catalog probe) and never calls it. The model call is the hosted agent's, through the runtime's
+  router.
+
+  The first live attempt was refused before any call: "the binding identity does not match the
+  one this run plan froze". The CLI froze each binding with `credentials.configured` true, then
+  gave the broker no describe options, so the digest it recomputed said false. Fixed on
+  `nanda/chapter-package`, with a broker test for the contract.
+
+  This does not show that the chapter signed the package (the publisher key is ours), that the
+  answer is true, or that the hosted agent's image is the one built from this branch beyond the
+  tag `nasiko deploy` pushed.
+
+## The tool user
+
+A remote tool's credential travels with every run of the package, so it is not the admin token.
+It is a member user with a grant on this agent only:
+
+```bash
+hosted POST /api/users -d '{"username":"webagentica-tool","email":"webagentica-tool@runtime.invalid","is_superuser":false,"role":"member"}'
+#   -> access_secret, shown once; it is the login password
+hosted POST /api/agents/<id>/grants/users -d '{"user_id":"<new user id>"}'
+curl https://runtime.stellarminds.ai/api/auth/login -d '{"username":"webagentica-tool","password":"<access_secret>"}'
+# as the tool user: a default LLM config on the platform key (no api_key_secret_name)
+curl https://runtime.stellarminds.ai/api/llm-configs -H "Authorization: Bearer <tool token>" \
+  -d '{"name":"platform-anthropic","provider":"anthropic","model":"<model>","is_default":true}'
+```
+
+The last step is required. A shared agent runs on the **caller's** default LLM config, so without
+one the router answers `400 Connect a model in LLM router…` and the agent returns `502
+model_unavailable`. The config names no secret, so the platform key is used and the user holds no
+copy of it.
+
+What the tool user can still do: anything a member can, and in OSS that includes deploying agents
+of its own (`can_deploy` admits everyone). It cannot manage users or reach agents it was not granted.
+The session token lasts 7 days (`expires_in: 604800`), then the package's credential must be
+refreshed. Revoke with `DELETE /api/agents/<id>/grants/users/<user id>`.
+
 ## Not done
 
-1. webagentica live leg. Remote tools must be HTTPS on 443 with exact domains, so this runtime
-   needs a public host. Then deploy the agent there, regenerate and sign the package with that
-   agent's path, and run the Chrome CLI with `--mode live --tool-bindings` (`json_http`, bearer
-   from an env credential).
-2. Turn off Town 2 observer, concierge and Path test-on-join on the five chapters.
+1. Turn off Town 2 observer, concierge and Path test-on-join on the five chapters.
+2. The Python `agentpkg` runtime has run the package in fixture mode only. Its live mode with a
+   bearer credential was not tried.
+
+## Railway backend (`AGENT_RUNTIME=railway`)
+
+One Railway service per agent, in the control plane's own project and environment
+(`runtime/src/railway.rs`).
+
+* **Settings.** `RAILWAY_PROJECT_ID` and `RAILWAY_ENVIRONMENT_ID` (Railway sets both on every
+  service), plus exactly one of `RAILWAY_API_TOKEN` (account or team token, `Authorization:
+  Bearer`) or `RAILWAY_PROJECT_TOKEN` (`Project-Access-Token`). Optional:
+  `NASIKO_RAILWAY_SERVICE_PREFIX` (default `nasiko-`), `NASIKO_RAILWAY_API_URL`. A missing
+  setting stops the boot. `AGENT_IMAGE_REGISTRY` must be the runtime's public host, or Railway
+  cannot pull. The server warns at startup when it is empty.
+* **Deploy.** The first deploy is `serviceCreate` with the image, the pull credential and the
+  deploy environment as variables, plus `NASIKO_AGENT_PORT` and `PORT`. A later deploy replaces
+  the variables (`skipDeploys`), points the instance at the new image, then deploys. Under
+  railway the pull credential is revoked and re-minted on every deploy, so a recreated service
+  always has a login.
+* **Endpoint.** `http://${RAILWAY_PRIVATE_DOMAIN}:${NASIKO_AGENT_PORT}`, read back from the
+  service's variables. The private network can be IPv6-only, so the agent binds `::` where the
+  host has IPv6 (`--host auto`).
+* **Status.** Latest deployment's status: `SUCCESS` is running, `BUILDING`/`DEPLOYING`/… pending,
+  `CRASHED`, `FAILED`, and `REMOVED`/`SLEEPING`/… stopped. Cached 5 s, because `is_serving` runs
+  on every proxied request.
+* **Scale 0** removes the live deployment. **Restart**, **destroy** (deletes the service) and
+  **logs** map onto Railway directly. **Build** is unsupported; `nasiko deploy` builds and pushes.
+* **Building the server on Railway.** `server/Dockerfile` uses BuildKit cache mounts, which
+  Railway refuses without its own `id=s/<service-id>-…` prefix. `server/Dockerfile.railway` is the
+  same build without them; select it with `RAILWAY_DOCKERFILE_PATH=server/Dockerfile.railway`.
+
+The backend's 10 tests run against a scripted GraphQL fake. The hosted deploy above is the
+evidence that the real API accepts it, with a project token.
 
 ## Bring-up in a cloud session (proxy-terminated TLS)
 
