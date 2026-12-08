@@ -44,5 +44,5 @@
   ],
   "transport": "http",
   "url": "http://localhost:8000/",
-  "version": "0.1.9"
+  "version": "0.1.10"
 }

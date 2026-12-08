@@ -124,6 +124,10 @@ async fn first_deploy_creates_a_service_pulling_from_the_registry_with_the_deplo
     let api = FakeApi::new(vec![
         services(false),
         ("serviceCreate", json!({"serviceCreate": {"id": "svc-1"}})),
+        (
+            "serviceInstanceDeployV2",
+            json!({"serviceInstanceDeployV2": "dep-1"}),
+        ),
     ]);
     let runtime = RailwayRuntime::new(api.clone(), cfg());
     let status = runtime.deploy(&spec(true)).await.unwrap();
@@ -146,8 +150,10 @@ async fn first_deploy_creates_a_service_pulling_from_the_registry_with_the_deplo
     assert_eq!(input["variables"]["OPENAI_API_KEY"], "router-jwt");
     assert_eq!(input["variables"][PORT_VAR], "8000");
     assert_eq!(input["variables"]["PORT"], "8000");
-    // One replica: Railway deploys a new image service itself, no second deploy.
-    assert!(api.calls_to("serviceInstanceDeployV2").is_empty());
+    // Started explicitly, after creation: Railway does not reliably start one itself.
+    let deployed = api.calls_to("serviceInstanceDeployV2");
+    assert_eq!(deployed.len(), 1);
+    assert_eq!(deployed[0]["s"], "svc-1");
 }
 
 #[tokio::test]

@@ -395,8 +395,11 @@ impl ContainerRuntime for RailwayRuntime {
                 if replicas > 1 {
                     self.update_instance(&service, json!({"numReplicas": replicas}))
                         .await?;
-                    self.redeploy(&service).await?;
                 }
+                // Started explicitly: Railway does not reliably deploy a service created with
+                // an image source (measured 2026-12-08: `paper` was created with its image and
+                // had no deployment at all). Were one already started, this one replaces it.
+                self.redeploy(&service).await?;
             }
             Some(service) => {
                 let input = json!({
