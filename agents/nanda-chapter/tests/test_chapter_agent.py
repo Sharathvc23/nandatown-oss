@@ -660,3 +660,140 @@ def test_the_runtimes_injected_endpoint_is_used(monkeypatch):
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4317")
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
     assert telemetry._exporter_endpoint() == "http://otel-collector:4317"
+
+
+# --- /mcp: the agent as an MCP server ------------------------------------------
+
+def _mcp(model, *messages, headers=None, method="POST"):
+    """Post each message in turn to /mcp; returns the responses."""
+    main = _load_main()
+    app = main.build_app(ChapterAnswerer(SOURCE["facts"], model),
+                         main.build_card(SOURCE, "http://agent.test/"), SOURCE)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://agent.test") as http:
+            if method != "POST":
+                return [await http.request(method, "/mcp", headers=headers or {})]
+            out = []
+            for m in messages:
+                kw = {"content": m} if isinstance(m, (bytes, str)) else {"json": m}
+                out.append(await http.post(
+                    "/mcp", headers={"Accept": "application/json, text/event-stream",
+                                     **(headers or {})}, **kw))
+            return out
+
+    return run(go())
+
+
+def _rpc(method, params=None, msg_id=1):
+    m = {"jsonrpc": "2.0", "id": msg_id, "method": method}
+    if params is not None:
+        m["params"] = params
+    return m
+
+
+INIT = _rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                           "clientInfo": {"name": "gateway", "version": "0"}})
+
+
+def test_mcp_handshake_as_the_gateway_does_it():
+    init, note, listed = _mcp(Model(), INIT,
+                              {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                              _rpc("tools/list", msg_id=2))
+    result = init.json()["result"]
+    assert result["protocolVersion"] == "2025-06-18"
+    assert result["capabilities"] == {"tools": {"listChanged": False}}
+    assert result["serverInfo"]["description"].startswith("Answers questions about")
+    assert "mcp-session-id" not in init.headers  # stateless
+    assert init.headers["content-type"].startswith("application/json")
+    assert note.status_code == 202 and note.content == b""
+    [tool] = listed.json()["result"]["tools"]
+    assert tool["name"] == "ask"
+    assert tool["inputSchema"]["required"] == ["question"]
+    assert tool["annotations"]["readOnlyHint"] is True
+
+
+def test_mcp_an_unknown_protocol_version_gets_the_newest():
+    [init] = _mcp(Model(), _rpc("initialize", {"protocolVersion": "1999-01-01"}))
+    assert init.json()["result"]["protocolVersion"] == "2025-06-18"
+
+
+def test_mcp_ask_answers_through_the_same_answerer_and_names_its_source():
+    model = Model(["Admission is closed."])
+    [resp] = _mcp(model, _rpc("tools/call", {"name": "ask",
+                                             "arguments": {"question": "can I join?"}}),
+                  headers={"traceparent": TRACEPARENT})
+    result = resp.json()["result"]
+    assert result["isError"] is False
+    assert result["content"] == [{"type": "text", "text": "Admission is closed."}]
+    assert result["structuredContent"] == {
+        "answer": "Admission is closed.",
+        "chapter": {"name": "@test NANDA Chapter", "did": "did:key:z6MkTest", "url": URL},
+        "facts_sha256": "a" * 64}
+    assert model.calls[0][1] == "can I join?"
+    assert model.traces == [{"traceparent": TRACEPARENT}]
+
+
+def test_mcp_ask_is_one_span_in_the_callers_trace(spans):
+    _mcp(Model(["Closed."]), _rpc("tools/call", {"name": "ask",
+                                                 "arguments": {"question": "q?"}}),
+         headers={"traceparent": TRACEPARENT})
+    [span] = spans()
+    assert format(span.context.trace_id, "032x") == TRACEPARENT.split("-")[1]
+    assert span.attributes["a2a.method"] == "tools/call"
+    assert span.attributes["chapter.outcome"] == "answered"
+
+
+@pytest.mark.parametrize("arguments", [
+    None, {}, {"question": ""}, {"question": 3}, {"question": "q?", "extra": 1},
+    {"question": "q" * (MAX_QUESTION_CHARS + 1)},
+])
+def test_mcp_bad_arguments_are_invalid_params_without_a_model_call(arguments):
+    model = Model()
+    [resp] = _mcp(model, _rpc("tools/call", {"name": "ask", "arguments": arguments}))
+    assert resp.json()["error"]["code"] == -32602
+    assert model.calls == []
+
+
+def test_mcp_a_model_failure_is_a_tool_error_not_a_protocol_error(spans):
+    class Broken:
+        async def __call__(self, *a):
+            raise RuntimeError("router said no")
+            yield
+    [resp] = _mcp(Broken(), _rpc("tools/call", {"name": "ask",
+                                                "arguments": {"question": "q?"}}))
+    assert resp.json()["result"] == {
+        "content": [{"type": "text", "text": "model_unavailable"}], "isError": True}
+    [span] = spans()
+    assert span.status.status_code == otel_trace.StatusCode.ERROR
+
+
+@pytest.mark.parametrize("message,code", [
+    (_rpc("tools/call", {"name": "delete_everything", "arguments": {}}), -32602),
+    (_rpc("resources/list"), -32601),
+    (b"not json", -32700),
+    ({"jsonrpc": "1.0", "id": 1, "method": "ping"}, -32600),
+    ([_rpc("ping")], -32600),
+])
+def test_mcp_protocol_errors(message, code):
+    [resp] = _mcp(Model(), message)
+    assert resp.json()["error"]["code"] == code
+
+
+def test_mcp_ping():
+    [resp] = _mcp(Model(), _rpc("ping"))
+    assert resp.json() == {"jsonrpc": "2.0", "id": 1, "result": {}}
+
+
+def test_mcp_has_no_server_stream():
+    [resp] = _mcp(Model(), method="GET")
+    assert resp.status_code == 405 and resp.headers["allow"] == "POST"
+
+
+def test_mcp_refuses_a_browser_origin():
+    model = Model()
+    [resp] = _mcp(model, _rpc("tools/call", {"name": "ask", "arguments": {"question": "q?"}}),
+                  headers={"Origin": "https://evil.example"})
+    assert resp.status_code == 403
+    assert model.calls == []

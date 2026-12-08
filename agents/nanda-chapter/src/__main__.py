@@ -15,6 +15,7 @@ from starlette.applications import Starlette
 from agent_executor import ChapterExecutor, router_model
 from chapter_answer import ChapterAnswerer
 from json_ask import ask_route
+from mcp_server import mcp_route
 from nasiko_state import install_shutdown_hooks, make_task_store
 from telemetry import init_telemetry, instrument_app
 
@@ -69,7 +70,8 @@ def build_app(answerer: ChapterAnswerer, card: AgentCard,
               + create_jsonrpc_routes(handler, rpc_url="/",
                                       enable_v0_3_compat=True))
     if source is not None:
-        routes = routes + [ask_route(answerer, source)]
+        routes = routes + [ask_route(answerer, source),
+                           mcp_route(answerer, source, card.version)]
     app = Starlette(routes=routes)
     instrument_app(app)
     install_shutdown_hooks(app)
