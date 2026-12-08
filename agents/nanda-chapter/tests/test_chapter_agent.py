@@ -574,3 +574,89 @@ def test_the_first_chunk_is_sent_before_the_model_finishes():
     chunks = [e for e in events if type(e).__name__ == "TaskArtifactUpdateEvent"]
     assert [c.artifact.parts[0].text for c in chunks] == ["First", " second", " third."]
     assert chunks[-1].last_chunk and not chunks[0].last_chunk
+
+
+# --- telemetry: the answer span ----------------------------------------------
+
+from opentelemetry import trace as otel_trace  # noqa: E402
+from opentelemetry.sdk.trace import TracerProvider  # noqa: E402
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor  # noqa: E402
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E402
+    InMemorySpanExporter,
+)
+
+import telemetry  # noqa: E402
+
+# The global provider can be set once per process, so the tests share one and clear it.
+SPANS = InMemorySpanExporter()
+_provider = TracerProvider()
+_provider.add_span_processor(SimpleSpanProcessor(SPANS))
+otel_trace.set_tracer_provider(_provider)
+
+
+@pytest.fixture
+def spans():
+    SPANS.clear()
+    yield lambda name="chapter.answer": [s for s in SPANS.get_finished_spans()
+                                         if s.name == name]
+
+
+TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+
+
+def test_an_answer_is_one_span_in_the_callers_trace(spans):
+    _wire(Model(["Closed."]), "can I join?", headers={"traceparent": TRACEPARENT})
+    [span] = spans()
+    assert format(span.context.trace_id, "032x") == TRACEPARENT.split("-")[1]
+    assert span.attributes["chapter.outcome"] == "answered"
+    assert span.attributes["chapter.streaming"] is False
+    assert span.attributes["a2a.method"] == "SendMessage"
+    assert span.attributes["chapter.chunks"] == 1
+    assert span.status.is_ok
+
+
+def test_a_streamed_answer_span_counts_its_chunks(spans):
+    answer = "Admission is closed while the chapter is built."
+    _sse(_app(Model([answer])), "SendStreamingMessage", "can I join?")
+    [span] = spans()
+    assert span.attributes["chapter.streaming"] is True
+    assert span.attributes["chapter.chunks"] == len(words(answer))
+
+
+def test_a_refusal_is_recorded_but_is_not_an_error(spans):
+    _wire(Model(), json.dumps({"question": "", "request_id": "r"}))
+    [span] = spans()
+    assert span.attributes["chapter.outcome"] == span.attributes["chapter.refusal"]
+    assert span.status.is_ok
+
+
+def test_a_model_failure_is_an_error_span_with_the_exception(spans):
+    class Dies:
+        async def __call__(self, *a):
+            raise RuntimeError("router down")
+            yield  # an async generator, like the real model
+
+    _wire(Dies(), "q?")
+    [span] = spans()
+    assert span.attributes["chapter.outcome"] == "model_unavailable"
+    assert span.status.status_code == otel_trace.StatusCode.ERROR
+    assert [e.name for e in span.events] == ["exception"]
+
+
+def test_export_is_off_without_an_endpoint(monkeypatch):
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+    assert telemetry._exporter_endpoint() is None
+
+
+def test_an_unshipped_export_protocol_stops_the_agent(monkeypatch):
+    # Not a silent fall-back to "no export": the image would look healthy and send nothing.
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector:4318")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
+    with pytest.raises(SystemExit, match="grpc"):
+        telemetry._exporter_endpoint()
+
+
+def test_the_runtimes_injected_endpoint_is_used(monkeypatch):
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4317")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
+    assert telemetry._exporter_endpoint() == "http://otel-collector:4317"

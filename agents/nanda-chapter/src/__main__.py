@@ -16,6 +16,7 @@ from agent_executor import ChapterExecutor, router_model
 from chapter_answer import ChapterAnswerer
 from json_ask import ask_route
 from nasiko_state import install_shutdown_hooks, make_task_store
+from telemetry import init_telemetry, instrument_app
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -70,6 +71,7 @@ def build_app(answerer: ChapterAnswerer, card: AgentCard,
     if source is not None:
         routes = routes + [ask_route(answerer, source)]
     app = Starlette(routes=routes)
+    instrument_app(app)
     install_shutdown_hooks(app)
     return app
 
@@ -94,6 +96,8 @@ def wildcard_host() -> str:
               help="Bind address; 'auto' is :: with IPv6, else 0.0.0.0.")
 @click.option("--port", default=int(os.environ.get("PORT", "8000")), type=int)
 def main(host: str, port: int) -> None:
+    # First, so the model client below is created already instrumented.
+    logger.info("telemetry: %s", init_telemetry())
     if host == "auto":
         host = wildcard_host()
     snapshot = load_facts()

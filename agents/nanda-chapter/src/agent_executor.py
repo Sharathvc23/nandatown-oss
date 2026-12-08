@@ -25,8 +25,10 @@ from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.types import TaskState
 from openai import AsyncOpenAI
+from opentelemetry.trace import Status, StatusCode
 
 from chapter_answer import ChapterAnswerer, Refusal
+from telemetry import answer_span
 
 logger = logging.getLogger(__name__)
 
@@ -108,34 +110,43 @@ class ChapterExecutor(AgentExecutor):
             task = new_task_from_user_message(context.message)
             await event_queue.enqueue_event(task)
         text, trace = caller_text(context.message), trace_context(context)
+        streaming = is_streaming(context)
+        method = context.call_context.state.get("method") if context.call_context else None
+        with answer_span(trace, streaming=streaming, method=method) as span:
+            state, note = await self._answer(task, text, trace, streaming,
+                                             event_queue, span)
+            span.set_attribute("chapter.outcome", note)
+        await event_queue.enqueue_event(new_text_status_update_event(
+            task_id=task.id, context_id=task.context_id, state=state, text=note))
+
+    async def _answer(self, task, text: str, trace: dict[str, str], streaming: bool,
+                      event_queue: EventQueue, span) -> tuple[TaskState, str]:
         try:
-            if is_streaming(context):
-                await self._stream(task, text, trace, event_queue)
+            if streaming:
+                chunks = await self._stream(task, text, trace, event_queue)
             else:
                 reply = await self._answerer.reply(text, trace=trace)
                 await event_queue.enqueue_event(new_text_artifact_update_event(
                     task_id=task.id, context_id=task.context_id,
                     name="answer", text=reply.text))
+                chunks = 1
         except Refusal as refusal:
             # Every refusal is raised before the first piece, so nothing was sent.
-            await event_queue.enqueue_event(new_text_status_update_event(
-                task_id=task.id, context_id=task.context_id,
-                state=TaskState.TASK_STATE_REJECTED, text=str(refusal)))
-            return
-        except Exception:
+            # A refusal is the agent working as designed, not an error.
+            span.set_attribute("chapter.refusal", str(refusal))
+            return TaskState.TASK_STATE_REJECTED, str(refusal)
+        except Exception as exc:
             # The model call, through the runtime's router. A stream cut part way leaves
             # what was sent; the task says it failed rather than looking complete.
             logger.exception("model call failed")
-            await event_queue.enqueue_event(new_text_status_update_event(
-                task_id=task.id, context_id=task.context_id,
-                state=TaskState.TASK_STATE_FAILED, text="model_unavailable"))
-            return
-        await event_queue.enqueue_event(new_text_status_update_event(
-            task_id=task.id, context_id=task.context_id,
-            state=TaskState.TASK_STATE_COMPLETED, text="answered"))
+            span.record_exception(exc)
+            span.set_status(Status(StatusCode.ERROR, "model_unavailable"))
+            return TaskState.TASK_STATE_FAILED, "model_unavailable"
+        span.set_attribute("chapter.chunks", chunks)
+        return TaskState.TASK_STATE_COMPLETED, "answered"
 
     async def _stream(self, task, text: str, trace: dict[str, str],
-                      event_queue: EventQueue) -> None:
+                      event_queue: EventQueue) -> int:
         """Send the answer as appended chunks of one artifact.
 
         One piece is held back so that the final chunk can carry ``last_chunk``: an extra
@@ -144,14 +155,16 @@ class ChapterExecutor(AgentExecutor):
         artifact_id = str(uuid.uuid4())
         held: str | None = None
         first = True
+        sent = 0
 
         async def send(piece: str, last: bool) -> None:
-            nonlocal first
+            nonlocal first, sent
             await event_queue.enqueue_event(new_text_artifact_update_event(
                 task_id=task.id, context_id=task.context_id, name="answer",
                 text=piece, append=not first, last_chunk=last,
                 artifact_id=artifact_id))
             first = False
+            sent += 1
 
         async for piece in self._answerer.pieces(text, trace=trace):
             if held is not None:
@@ -160,6 +173,7 @@ class ChapterExecutor(AgentExecutor):
         # pieces() yields at least one piece or raises a Refusal.
         assert held is not None
         await send(held, last=True)
+        return sent
 
     async def cancel(self, context: RequestContext,
                      event_queue: EventQueue) -> None:
