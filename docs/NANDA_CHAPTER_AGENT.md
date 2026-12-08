@@ -184,6 +184,11 @@ One Railway service per agent, in the control plane's own project and environmen
   on every proxied request.
 * **Scale 0** removes the live deployment. **Restart**, **destroy** (deletes the service) and
   **logs** map onto Railway directly. **Build** is unsupported; `nasiko deploy` builds and pushes.
+* **Parking.** The runtime's agent reaper parks an idle agent (scale 0), so its Railway service
+  shows as offline with no deployment. The next request through the ingress wakes it. Measured
+  2026-12-08: parked at 03:07 UTC after 3847 s idle; at 08:11 one `POST .../api/v1/ask` started a
+  new deployment and answered `200` in 14.5 s, cold start included. An agent that must stay up
+  takes `parking_policy: "resident"` instead of the default `auto`.
 * **Building the server on Railway.** `server/Dockerfile` uses BuildKit cache mounts, which
   Railway refuses without its own `id=s/<service-id>-…` prefix. `server/Dockerfile.railway` is the
   same build without them; select it with `RAILWAY_DOCKERFILE_PATH=server/Dockerfile.railway`.
