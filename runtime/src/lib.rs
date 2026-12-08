@@ -18,6 +18,8 @@ mod docker_sandbox_connect;
 pub mod sandbox_fake;
 #[cfg(feature = "simulated")]
 mod simulated;
+#[cfg(feature = "railway")]
+pub mod railway;
 
 pub use error::{Result, RuntimeError};
 pub use sandbox::{

@@ -1185,6 +1185,12 @@ impl Config {
         if self.agent_jwt_secret.trim().is_empty() {
             unset.push("AGENT_JWT_SECRET unset: LLM gateway and coding sessions are disabled");
         }
+        if self.agent_runtime == "railway" && self.agent_image_registry.trim().is_empty() {
+            unset.push(
+                "AGENT_IMAGE_REGISTRY unset: Railway cannot pull agent images by an \
+                 unqualified reference; set it to this control plane's public host",
+            );
+        }
         if self.agent_runtime == "kubernetes" && self.build_push_token.trim().is_empty() {
             unset.push("BUILD_PUSH_TOKEN unset: in-cluster builds cannot push agent images");
         }

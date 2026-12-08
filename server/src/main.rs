@@ -118,6 +118,12 @@ async fn main() {
                 std::env::var("SIM_AGENT_URL").unwrap_or_else(|_| "http://localhost:8000".into());
             Arc::new(nasiko_runtime::SimulatedRuntime::new(sim_agent_url))
         }
+        // One Railway service per agent, in this control plane's own project (see
+        // `nasiko_runtime::railway`). A missing credential or project stops the boot.
+        "railway" => Arc::new(
+            nasiko_runtime::railway::RailwayRuntime::from_env()
+                .unwrap_or_else(|e| panic!("AGENT_RUNTIME=railway: {e}")),
+        ),
         _ => Arc::new(
             nasiko_server::runtime::build_docker_runtime(&config, db.clone(), oci_storage.clone())
                 .await

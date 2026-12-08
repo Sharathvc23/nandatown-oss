@@ -107,6 +107,7 @@ async fn reconcile_sandboxes_logged(
 fn runtime_kind(agent_runtime: &str) -> &'static str {
     match agent_runtime {
         "k8s" | "kubernetes" => "kubernetes",
+        "railway" => "railway",
         _ => "docker",
     }
 }
@@ -677,6 +678,7 @@ mod tests {
         assert_eq!(runtime_kind("kubernetes"), "kubernetes");
         assert_eq!(runtime_kind("docker"), "docker");
         assert_eq!(runtime_kind("local"), "docker");
+        assert_eq!(runtime_kind("railway"), "railway");
     }
 
     #[test]

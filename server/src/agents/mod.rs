@@ -119,7 +119,9 @@ pub(crate) fn build_legacy_image_tag(registry: &str, name: &str, tag: &str) -> S
 /// set only when a NEW credential was just minted (see `nasiko-oci`'s
 /// `pull_credentials::get_or_create`). No-op outside the K8s runtime — these
 /// fields are meaningless to `DockerRuntime`, and minting a DB row + credential
-/// for a deploy that will never reference it is pointless.
+/// for a deploy that will never reference it is pointless. The Railway runtime
+/// uses the same credential: it hands the seed to Railway as the service's
+/// registry login, which Railway keeps, as Kubernetes keeps the Secret.
 ///
 /// Takes primitives rather than `&AppState` so the build-worker deploy path
 /// (`upload::execute_upload_and_deploy`, which runs detached from a request's
@@ -132,8 +134,16 @@ pub(crate) async fn attach_pull_credential(
     spec: &mut DeploymentSpec,
     agent_id: Uuid,
 ) {
-    if agent_runtime != "kubernetes" {
+    if agent_runtime != "kubernetes" && agent_runtime != "railway" {
         return;
+    }
+    // Railway: rotate on every deploy, so every deploy carries a seed. The runtime writes it
+    // onto the service each time, and a service recreated after a destroy is never left
+    // without a login it could pull with (only the first mint would have carried one).
+    if agent_runtime == "railway"
+        && let Err(e) = nasiko_oci::pull_credentials::revoke(db, agent_id).await
+    {
+        tracing::error!(%e, %agent_id, "failed to rotate OCI pull credential for railway");
     }
     spec.image_pull_secret_name = Some(format!("pull-{agent_id}"));
     match nasiko_oci::pull_credentials::get_or_create(db, agent_id).await {

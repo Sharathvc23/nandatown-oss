@@ -90,9 +90,11 @@ const STATS_CACHE_TTL: Duration = Duration::from_secs(3);
 /// would only delay recovery.
 pub fn build_provider(config: &Config, db: PgPool) -> Arc<dyn ResourceStatsProvider> {
     match config.agent_runtime.as_str() {
-        "kubernetes" | "k8s" | "simulated" => Arc::new(nasiko_runtime::UnsupportedStatsProvider {
-            runtime: config.agent_runtime.clone(),
-        }),
+        "kubernetes" | "k8s" | "simulated" | "railway" => {
+            Arc::new(nasiko_runtime::UnsupportedStatsProvider {
+                runtime: config.agent_runtime.clone(),
+            })
+        }
         other => match nasiko_runtime::DockerStatsProvider::connect() {
             Ok(p) => Arc::new(nasiko_runtime::CachedStatsProvider::new(
                 p.with_agent_names(Arc::new(DbAgentNames { db })),
