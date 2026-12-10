@@ -99,6 +99,152 @@ pub struct HitlPause {
     pub agent: Option<String>,
 }
 
+impl HitlPause {
+    /// Whether this is a coding agent's permission request (`question.kind`, set by the server's
+    /// ACP permission delegate). That turn does not stop for the answer: it carries on in the
+    /// stream the request arrived on, and may ask again, so the stream is kept and read on. A
+    /// reconnect would wait on a continuation only a resumed framework agent ever feeds.
+    pub fn is_coding_agent_permission(&self) -> bool {
+        self.question.get("kind").and_then(|k| k.as_str()) == Some("acp_tool_permission")
+    }
+
+    /// What the approval prompt offers. A coding agent is answered once per call, so it has no
+    /// standing "Always allow" to give; an MCP tool approval does.
+    fn approval_choices(&self) -> &'static [ApprovalChoice] {
+        if self.is_coding_agent_permission() {
+            &CODING_AGENT_CHOICES
+        } else {
+            &TOOL_APPROVAL_CHOICES
+        }
+    }
+}
+
+/// One answer to a tool-approval prompt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ApprovalChoice {
+    AllowOnce,
+    AlwaysAllow,
+    Deny,
+    /// A coding agent's rejection with a reason, which the agent reads with the next message.
+    DenyWithFeedback,
+}
+
+const TOOL_APPROVAL_CHOICES: [ApprovalChoice; 3] = [
+    ApprovalChoice::AllowOnce,
+    ApprovalChoice::AlwaysAllow,
+    ApprovalChoice::Deny,
+];
+const CODING_AGENT_CHOICES: [ApprovalChoice; 3] = [
+    ApprovalChoice::AllowOnce,
+    ApprovalChoice::Deny,
+    ApprovalChoice::DenyWithFeedback,
+];
+
+impl ApprovalChoice {
+    fn label(self) -> &'static str {
+        match self {
+            Self::AllowOnce => "Allow once",
+            Self::AlwaysAllow => "Always allow",
+            Self::Deny => "Deny",
+            Self::DenyWithFeedback => "Deny, and tell the agent why",
+        }
+    }
+
+    /// The `decision` and `scope` `POST /hitl/{id}/resolve` takes for this answer.
+    fn resolution(self) -> (&'static str, &'static str) {
+        match self {
+            Self::AllowOnce => ("approve", "once"),
+            Self::AlwaysAllow => ("approve", "session"),
+            Self::Deny | Self::DenyWithFeedback => ("reject", "once"),
+        }
+    }
+}
+
+/// The body `POST /hitl/{id}/resolve` takes for `choice`, with the person's reason when they gave
+/// one (a blank reason is none, as on the server).
+fn approval_body(choice: ApprovalChoice, note: Option<&str>) -> serde_json::Value {
+    let (decision, scope) = choice.resolution();
+    let mut body = serde_json::json!({ "decision": decision, "scope": scope });
+    if let Some(note) = note.map(str::trim).filter(|note| !note.is_empty()) {
+        body["note"] = note.into();
+    }
+    body
+}
+
+/// Ask why a tool call is being rejected. A prompt that cannot be answered (Ctrl+C, no terminal)
+/// leaves the rejection without a reason: the person already said no, so that stands.
+fn ask_rejection_reason() -> Option<String> {
+    term::read_text_line(&colorize(
+        "1;36",
+        "❯ why (the agent reads this with your next message)",
+    ))
+    .ok()
+}
+
+/// The answer behind the selected menu row. An interrupted or unreadable prompt, or a row the menu
+/// does not have, is a denial: never treat "couldn't ask" as permission granted.
+fn chosen(choices: &[ApprovalChoice], selected: Option<usize>) -> ApprovalChoice {
+    selected
+        .and_then(|row| choices.get(row).copied())
+        .unwrap_or(ApprovalChoice::Deny)
+}
+
+/// The most lines, and characters, of a diff the approval panel shows: enough to judge a change,
+/// not a whole file.
+const PREVIEW_MAX_LINES: usize = 12;
+const PREVIEW_MAX_CHARS: usize = 800;
+
+/// What the approver is being asked to allow, from the server's normalized `action`: a command, or
+/// a file change with the start of its diff. Raw input is not shown: it can be large and is no
+/// summary.
+fn action_preview(question: &serde_json::Value) -> Option<String> {
+    let action = question.get("action")?;
+    let text = |key: &str| action.get(key).and_then(serde_json::Value::as_str);
+    let file = text("path").unwrap_or("(a file)");
+    match action.get("type")?.as_str()? {
+        "command" => Some(format!("$ {}", text("command")?)),
+        "diff" => Some(format!("edit {file}\n{}", clip(text("diff")?))),
+        "edit" => {
+            let mut preview = format!("edit {file}");
+            if let Some(old) = text("oldText").and_then(|t| t.lines().next()) {
+                preview.push_str(&format!("\n- {old}"));
+            }
+            if let Some(new) = text("newText").and_then(|t| t.lines().next()) {
+                preview.push_str(&format!("\n+ {new}"));
+            }
+            Some(preview)
+        }
+        _ => None,
+    }
+}
+
+/// The start of `text`, within [`PREVIEW_MAX_LINES`] and [`PREVIEW_MAX_CHARS`], marked with `…`
+/// when something was left out.
+fn clip(text: &str) -> String {
+    let mut clipped = text.lines().count() > PREVIEW_MAX_LINES;
+    let mut shown = text
+        .lines()
+        .take(PREVIEW_MAX_LINES)
+        .collect::<Vec<_>>()
+        .join("\n");
+    if shown.chars().count() > PREVIEW_MAX_CHARS {
+        shown = shown.chars().take(PREVIEW_MAX_CHARS).collect();
+        clipped = true;
+    }
+    if clipped {
+        shown.push_str("\n…");
+    }
+    shown
+}
+
+/// Why a person is being asked, when the server's session-mode gate is the one asking.
+fn decision_note(question: &serde_json::Value) -> Option<String> {
+    let decision = question.get("decision")?;
+    let mode = decision.get("mode")?.as_str()?;
+    let action = decision.get("action")?.as_str()?;
+    Some(format!("{mode} mode asks before: {action}"))
+}
+
 /// Shows the pause inline and blocks on the human's response, then POSTs the
 /// resolution to `/api/hitl/{id}/resolve`. A pause someone else already
 /// resolved (`already_resolved: true` in a 200 response) is a normal
@@ -135,27 +281,32 @@ pub fn prompt_and_resolve_hitl(pause: &HitlPause) -> Result<()> {
             if !msg.is_empty() {
                 panel.push_str(&format!("\n{msg}"));
             }
+            if let Some(preview) = action_preview(&pause.question) {
+                panel.push_str(&format!("\n{preview}"));
+            }
+            if let Some(note) = decision_note(&pause.question) {
+                panel.push_str(&format!("\n{}", colorize("2", &note)));
+            }
             println!();
             term::print_box(Some("⏸ APPROVAL NEEDED"), &panel, "33");
-            // Same three choices the web UI's tool-approval card offers — "session"
-            // scope (§5 of the HITL plan) is a real, separately-meaningful option, not
-            // just a variant of "once", so it needs its own place in the prompt rather
-            // than being folded into a yes/no.
-            let options = ["Allow once", "Always allow", "Deny"];
-            let choice = dialoguer::Select::new()
+            // An MCP tool approval offers the web UI's three choices — "session" scope (§5 of
+            // the HITL plan) is a real, separately-meaningful option, not just a variant of
+            // "once", so it needs its own place in the prompt rather than being folded into a
+            // yes/no. A coding agent's permission has no session grant behind it, so it offers
+            // only once and deny.
+            let choices = pause.approval_choices();
+            let labels: Vec<&str> = choices.iter().map(|choice| choice.label()).collect();
+            let selected = dialoguer::Select::new()
                 .with_prompt("Approve?")
-                .items(&options)
+                .items(&labels)
                 .default(0)
                 .interact()
-                // Fail closed on an interrupted/unreadable prompt — never treat "couldn't
-                // ask" as permission granted.
-                .unwrap_or(2);
-            let (decision, scope) = match choice {
-                0 => ("approve", "once"),
-                1 => ("approve", "session"),
-                _ => ("reject", "once"),
-            };
-            serde_json::json!({ "decision": decision, "scope": scope })
+                .ok();
+            let choice = chosen(choices, selected);
+            let reason = (choice == ApprovalChoice::DenyWithFeedback)
+                .then(ask_rejection_reason)
+                .flatten();
+            approval_body(choice, reason.as_deref())
         }
         "auth_required" => {
             let msg = message("message");
@@ -690,5 +841,197 @@ mod colorize_tests {
         let _guard = NoColorGuard::set(Some("1"));
         assert_eq!(colorize("32", "✓"), "✓");
         assert_eq!(colorize("1;36", "❯ you"), "❯ you");
+    }
+}
+
+#[cfg(test)]
+mod approval_preview_tests {
+    use super::{HitlPause, PREVIEW_MAX_LINES, action_preview, decision_note};
+    use serde_json::json;
+
+    #[test]
+    fn a_command_shows_as_a_shell_line() {
+        let question = json!({ "action": { "type": "command", "command": "rm -rf build" } });
+        assert_eq!(action_preview(&question).as_deref(), Some("$ rm -rf build"));
+    }
+
+    #[test]
+    fn a_diff_shows_its_path_and_its_start() {
+        let question = json!({ "action": {
+            "type": "diff", "path": "/workspace/a.rs", "diff": "@@ -1 +1 @@\n-old\n+new\n"
+        }});
+        let preview = action_preview(&question).unwrap();
+        assert!(
+            preview.starts_with("edit /workspace/a.rs\n@@ -1 +1 @@"),
+            "{preview}"
+        );
+        assert!(
+            preview.contains("-old") && preview.contains("+new"),
+            "{preview}"
+        );
+        assert!(!preview.contains('…'), "nothing was left out: {preview}");
+    }
+
+    #[test]
+    fn a_long_diff_is_cut_and_marked() {
+        let diff: String = (0..PREVIEW_MAX_LINES + 5)
+            .map(|n| format!("+line {n}\n"))
+            .collect();
+        let question = json!({ "action": { "type": "diff", "path": "f", "diff": diff } });
+        let preview = action_preview(&question).unwrap();
+        assert!(preview.ends_with("\n…"), "{preview}");
+        assert!(
+            preview.contains("+line 0")
+                && !preview.contains(&format!("+line {}", PREVIEW_MAX_LINES))
+        );
+    }
+
+    #[test]
+    fn a_structured_edit_shows_the_first_lines_of_old_and_new() {
+        let question = json!({ "action": {
+            "type": "edit", "path": "/f.txt", "oldText": "a\nb", "newText": "c\nd"
+        }});
+        assert_eq!(
+            action_preview(&question).as_deref(),
+            Some("edit /f.txt\n- a\n+ c")
+        );
+        let new_file = json!({ "action": { "type": "edit", "path": "/n.txt", "oldText": null, "newText": "x" }});
+        assert_eq!(
+            action_preview(&new_file).as_deref(),
+            Some("edit /n.txt\n+ x")
+        );
+    }
+
+    #[test]
+    fn raw_input_and_a_missing_action_show_nothing() {
+        assert_eq!(
+            action_preview(&json!({ "action": { "type": "raw", "value": {"k": "v"} } })),
+            None
+        );
+        assert_eq!(action_preview(&json!({})), None);
+        assert_eq!(
+            action_preview(&json!({ "action": { "type": "command" } })),
+            None
+        );
+    }
+
+    #[test]
+    fn the_mode_gates_reason_is_shown_only_when_there_is_one() {
+        let gated = json!({ "decision": { "verdict": "ask", "mode": "ask", "action": "edit" } });
+        assert_eq!(
+            decision_note(&gated).as_deref(),
+            Some("ask mode asks before: edit")
+        );
+        assert_eq!(decision_note(&json!({ "tool_name": "x" })), None);
+    }
+
+    #[test]
+    fn only_a_coding_agents_permission_request_keeps_its_stream() {
+        let pause = |question| HitlPause {
+            id: "h1".into(),
+            kind: "tool_approval".into(),
+            question,
+            agent: None,
+        };
+        assert!(pause(json!({ "kind": "acp_tool_permission" })).is_coding_agent_permission());
+        // An MCP tool approval or a framework agent's question is resumed through a reconnect.
+        assert!(!pause(json!({ "tool_name": "send_email" })).is_coding_agent_permission());
+        assert!(!pause(json!({ "kind": "input_required" })).is_coding_agent_permission());
+        assert!(!pause(serde_json::Value::Null).is_coding_agent_permission());
+    }
+}
+
+#[cfg(test)]
+mod approval_choice_tests {
+    use super::{ApprovalChoice, HitlPause, approval_body, chosen};
+    use serde_json::json;
+
+    fn pause(question: serde_json::Value) -> HitlPause {
+        HitlPause {
+            id: "h1".into(),
+            kind: "tool_approval".into(),
+            question,
+            agent: None,
+        }
+    }
+
+    #[test]
+    fn a_coding_agents_permission_offers_allow_once_deny_and_deny_with_a_reason() {
+        let coding = pause(json!({ "kind": "acp_tool_permission" }));
+        assert_eq!(
+            coding.approval_choices(),
+            [
+                ApprovalChoice::AllowOnce,
+                ApprovalChoice::Deny,
+                ApprovalChoice::DenyWithFeedback
+            ]
+        );
+    }
+
+    #[test]
+    fn an_mcp_tool_approval_still_offers_always_allow() {
+        let mcp = pause(json!({ "tool_name": "send_email" }));
+        assert_eq!(
+            mcp.approval_choices(),
+            [
+                ApprovalChoice::AllowOnce,
+                ApprovalChoice::AlwaysAllow,
+                ApprovalChoice::Deny
+            ]
+        );
+    }
+
+    #[test]
+    fn each_choice_maps_to_its_decision_and_scope() {
+        assert_eq!(ApprovalChoice::AllowOnce.resolution(), ("approve", "once"));
+        assert_eq!(
+            ApprovalChoice::AlwaysAllow.resolution(),
+            ("approve", "session")
+        );
+        assert_eq!(ApprovalChoice::Deny.resolution(), ("reject", "once"));
+        assert_eq!(
+            ApprovalChoice::DenyWithFeedback.resolution(),
+            ("reject", "once")
+        );
+
+        // The menu rows a person can pick resolve through `chosen` the same way.
+        let coding = pause(json!({ "kind": "acp_tool_permission" })).approval_choices();
+        assert_eq!(chosen(coding, Some(0)).resolution(), ("approve", "once"));
+        assert_eq!(chosen(coding, Some(1)).resolution(), ("reject", "once"));
+        assert_eq!(chosen(coding, Some(2)).resolution(), ("reject", "once"));
+        let mcp = pause(json!({ "tool_name": "send_email" })).approval_choices();
+        assert_eq!(chosen(mcp, Some(1)).resolution(), ("approve", "session"));
+        assert_eq!(chosen(mcp, Some(2)).resolution(), ("reject", "once"));
+    }
+
+    #[test]
+    fn a_rejection_carries_its_reason_only_when_there_is_one() {
+        assert_eq!(
+            approval_body(ApprovalChoice::DenyWithFeedback, Some("  use staging ")),
+            json!({ "decision": "reject", "scope": "once", "note": "use staging" })
+        );
+        for blank in [None, Some(""), Some("  \t")] {
+            assert_eq!(
+                approval_body(ApprovalChoice::DenyWithFeedback, blank),
+                json!({ "decision": "reject", "scope": "once" }),
+                "{blank:?}"
+            );
+        }
+        assert_eq!(
+            approval_body(ApprovalChoice::AllowOnce, None),
+            json!({ "decision": "approve", "scope": "once" })
+        );
+    }
+
+    #[test]
+    fn an_interrupted_prompt_denies_in_either_menu() {
+        for question in [
+            json!({ "kind": "acp_tool_permission" }),
+            json!({ "tool_name": "send_email" }),
+        ] {
+            let choices = pause(question).approval_choices();
+            assert_eq!(chosen(choices, None), ApprovalChoice::Deny);
+            assert_eq!(chosen(choices, Some(choices.len())), ApprovalChoice::Deny);
+        }
     }
 }

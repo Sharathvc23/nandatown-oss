@@ -9,6 +9,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { MoreHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { productEvent } from '@nasiko/app-core/analytics'
 import type { AgentTab } from '@nasiko/app-core/edition/edition'
 import { useSlots } from '@nasiko/app-core/edition/edition-context'
 import { TopBar } from '@nasiko/app-core/shell/TopBar'
@@ -59,7 +60,7 @@ import { AgentMcpTab } from '@nasiko/features/mcp/components/AgentMcpTab'
 import { SharedMcpTab } from '@nasiko/features/mcp/components/SharedMcpTab'
 import { isUuid, type AgentView } from './normalize'
 import { DETAIL_TABS, type DetailTab } from './search'
-import { actionsFor, displayStatus, isDiscovered, isHarness } from './status'
+import { actionsFor, displayStatus, isDiscovered, isExternal, isHarness } from './status'
 import { shownStatus } from './watch'
 
 export function AgentDetailPage({ agentRef, tab }: { agentRef: string; tab?: string }) {
@@ -158,7 +159,7 @@ function ResolveByName({ name, tab }: { name: string; tab?: string }) {
             </Link>
             <span className="ml-2 font-mono text-xs text-muted-foreground">{a.id.slice(0, 8)}</span>
             <StatusBadge
-              display={displayStatus(a.status, isHarness(a))}
+              display={displayStatus(a.status, isHarness(a), isExternal(a))}
               raw={a.status}
               className="ml-2"
             />
@@ -196,6 +197,8 @@ function withLayerTabs(core: readonly string[], layer: readonly AgentTab[]): str
 function AgentDetail({ id, tab }: { id: string; tab?: string }) {
   const w = useWatch(id)
   const [offPage, setOffPage] = useState(false)
+  // A layer whose plan meters compute names a parked agent its own way (edition `useParkedWords`).
+  const parkedWords = useSlots().useParkedWords()
   // Off the owner's first list page, the detail is the only status source: poll it while watching.
   const detail = useAgentDetail(id, true, w.watching && offPage)
   const navigate = useNavigate()
@@ -210,6 +213,17 @@ function AgentDetail({ id, tab }: { id: string; tab?: string }) {
     offPage ? detail.dataUpdatedAt : status.updatedAt,
     offPage ? detail.errorUpdatedAt : status.errorAt,
   )
+  // What was opened, never which one: own or someone else's, agent or harness, and its state (NAS-1875).
+  const opened = useRef<string | null>(null)
+  useEffect(() => {
+    if (!agent || !me || !status.display || opened.current === agent.id) return
+    opened.current = agent.id
+    productEvent('item_opened', {
+      kind: agent.isHarness ? 'harness' : 'agent',
+      origin: agent.ownerId === me.sub ? 'own' : 'others',
+      status: status.display,
+    })
+  }, [agent, me, status.display])
   const users = useUsers(!!me?.is_superuser)
   const grants = useGrants(id, !!agent?.canManage && !agent.isHarness)
   const errors = useErrorLogs(id, !!agent && !agent.isHarness)
@@ -302,7 +316,7 @@ function AgentDetail({ id, tab }: { id: string; tab?: string }) {
       {display === 'parked' ? (
         // A note, not the primitive's `alert`: it explains a state, nothing just went wrong.
         <Alert role="note">
-          <AlertTitle>{copy.parkedTitle}</AlertTitle>
+          <AlertTitle>{parkedWords?.label ?? copy.parkedTitle}</AlertTitle>
           <AlertDescription>
             <p>
               {copy.parkedBody}{' '}
