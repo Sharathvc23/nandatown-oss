@@ -9,6 +9,20 @@ pub use coding_agent_ingest::CodingAgentIngestConfig;
 pub use evals::EvalsConfig;
 pub use seed_agents::{SeedAgentSettings, parse_seed_agent_settings};
 
+/// Only an absent ownership namespace selects legacy scope. Invalid encoding
+/// must not disappear through `Result::ok`; syntax is checked by the provider.
+fn parse_docker_resource_namespace(
+    value: Result<String, std::env::VarError>,
+) -> anyhow::Result<Option<String>> {
+    match value {
+        Ok(value) => Ok(Some(value)),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            anyhow::bail!("DOCKER_RESOURCE_NAMESPACE must contain valid UTF-8")
+        }
+    }
+}
+
 /// Model for a platform task call (selector, titles, capability generation, MCP
 /// descriptions): its own env var, else `DEFAULT_MODEL`, else empty. Empty lets the
 /// LLM router pick its resolved provider's default model, so no deployment ever
@@ -1177,7 +1191,9 @@ impl Config {
             maf_worker_concurrency: env_parse("MAF_WORKER_CONCURRENCY", 4).clamp(1, 32),
             maf_heartbeat_secs: env_parse("MAF_HEARTBEAT_SECS", 20).clamp(5, 120),
             agent_default_memory: env_or("AGENT_DEFAULT_MEMORY", "1Gi"),
-            docker_resource_namespace: std::env::var("DOCKER_RESOURCE_NAMESPACE").ok(),
+            docker_resource_namespace: parse_docker_resource_namespace(std::env::var(
+                "DOCKER_RESOURCE_NAMESPACE",
+            ))?,
             agent_memory_volume: env_or("AGENT_MEMORY_VOLUME", "nasiko-agent-memory"),
             agent_memory_init_image: env_or("AGENT_MEMORY_INIT_IMAGE", "alpine:3.21"),
             mcp_toolcount_ttl_seconds: env_parse("MCP_TOOLCOUNT_TTL_SECONDS", 3600),
@@ -1580,6 +1596,34 @@ mod registry_alias_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_an_absent_docker_namespace_selects_legacy_scope() {
+        assert_eq!(
+            super::parse_docker_resource_namespace(Err(std::env::VarError::NotPresent)).unwrap(),
+            None
+        );
+        for value in ["test-town-1", "", "../town", "UPPER"] {
+            assert_eq!(
+                super::parse_docker_resource_namespace(Ok(value.to_owned())).unwrap(),
+                Some(value.to_owned())
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn invalid_namespace_encoding_cannot_disable_resource_ownership() {
+        use std::os::unix::ffi::OsStringExt;
+        let value = std::ffi::OsString::from_vec(vec![0xff, 0xfe]);
+        let error =
+            super::parse_docker_resource_namespace(Err(std::env::VarError::NotUnicode(value)))
+                .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "DOCKER_RESOURCE_NAMESPACE must contain valid UTF-8"
+        );
+    }
+
     #[test]
     fn tiering_requires_an_explicit_cold_path() {
         assert!(super::validate_tiering(true, None).is_err());

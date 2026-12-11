@@ -1,5 +1,12 @@
 name: Docker resource ownership
 on:
+  push:
+    branches: ["sharath/a2a-v1-acceptance-railway"]
+    paths:
+      - 'runtime/**'
+      - 'config/**'
+      - 'server/**'
+      - '.github/workflows/docker-resource-namespace.yml'
   pull_request:
     branches: ["sharath/a2a-v1-acceptance-railway"]
     paths:
@@ -23,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p nasiko-config --lib
       - run: cargo test --locked -p nasiko-runtime --lib --tests
       - name: Qualify lifecycle, workspace isolation and interrupted provisioning
         run: cargo test --locked -p nasiko-runtime --test docker_namespace --test docker_recovery -- --ignored
