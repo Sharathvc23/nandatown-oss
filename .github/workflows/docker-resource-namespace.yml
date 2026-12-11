@@ -24,8 +24,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked -p nasiko-runtime --lib --tests
-      - name: Qualify real namespace lifecycle and persistent workspace isolation
-        run: cargo test --locked -p nasiko-runtime --test docker_namespace -- --ignored
+      - name: Qualify lifecycle, workspace isolation and interrupted provisioning
+        run: cargo test --locked -p nasiko-runtime --test docker_namespace --test docker_recovery -- --ignored
   server-wiring:
     runs-on: ubuntu-latest
     timeout-minutes: 60
