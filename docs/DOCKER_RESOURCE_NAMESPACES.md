@@ -1,6 +1,6 @@
 # Docker resource namespaces
 
-Set `DOCKER_RESOURCE_NAMESPACE` to a distinct value for each control plane sharing a Docker daemon. Values contain 1–32 lowercase ASCII letters, digits or internal hyphens. Invalid values refuse the affected Docker provider; they never fall back to legacy scope.
+Set `DOCKER_RESOURCE_NAMESPACE` to a distinct value for each control plane sharing a Docker daemon. Values contain 1–32 lowercase ASCII letters, digits or internal hyphens. Invalid values refuse the affected Docker provider; they never fall back to legacy scope. A non-UTF-8 environment value fails configuration loading before provider construction.
 
 The setting scopes resident container names and discovery, sandbox references and discovery, persistent agent-memory volumes, scratch volumes, memory initializers, workspace readers, batch cleanup and container diagnostics. Names encode the namespace as hexadecimal bytes so prefix-shaped names cannot overlap. The logical agent/session IDs and A2A payloads do not change.
 
