@@ -49,8 +49,13 @@ pub fn instrument<R: ContainerRuntime>(
 
 /// The Docker settings every Docker-backed component shares (the deployment runtime and the
 /// sandbox provider), so one config decides how both reach the daemon and its registries.
-pub fn docker_runtime_config(config: &Config) -> DockerRuntimeConfig {
-    DockerRuntimeConfig {
+pub fn docker_runtime_config(config: &Config) -> nasiko_runtime::Result<DockerRuntimeConfig> {
+    Ok(DockerRuntimeConfig {
+        resource_namespace: config
+            .docker_resource_namespace
+            .as_ref()
+            .map(|s| nasiko_runtime::DockerResourceNamespace::new(s.clone()))
+            .transpose()?,
         network: config.docker_agent_network.clone(),
         registry_host: config.oci_registry_host.clone(),
         registry_username: config.agent_registry_username.clone(),
@@ -59,7 +64,7 @@ pub fn docker_runtime_config(config: &Config) -> DockerRuntimeConfig {
         agent_memory_volume: config.agent_memory_volume.clone(),
         agent_memory_init_image: config.agent_memory_init_image.clone(),
         ..DockerRuntimeConfig::default()
-    }
+    })
 }
 
 /// Build a `DockerRuntime` wrapped with the standard instrumentation stack (see
@@ -86,7 +91,7 @@ pub async fn build_docker_runtime(
         config.agent_image_registry.clone(),
     ));
 
-    let docker = DockerRuntime::new(docker_runtime_config(config))
+    let docker = DockerRuntime::new(docker_runtime_config(config)?)
         .await?
         .with_image_source(image_source);
     // Created once here, never per-deploy, to avoid a create/create race between

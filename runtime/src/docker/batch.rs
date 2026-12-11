@@ -443,7 +443,7 @@ impl BatchRunner for DockerBatchRunner {
     }
 
     async fn run(&self, job: BatchJob) -> Result<BatchOutcome> {
-        let base = container_name(&job.name);
+        let base = container_name(&job.name, self.runtime.config.resource_namespace.as_ref());
         self.remove_container(&base).await;
         let gateway = match job.network {
             BatchNetwork::None => None,
@@ -484,7 +484,16 @@ impl BatchRunner for DockerBatchRunner {
             .await
             .map_err(map_bollard_err)?;
         let mut removed = 0;
+        let prefix =
+            super::namespace::prefix(self.runtime.config.resource_namespace.as_ref(), "batch");
         for c in containers {
+            if !c.names.as_ref().is_some_and(|names| {
+                names
+                    .iter()
+                    .any(|name| name.trim_start_matches('/').starts_with(&prefix))
+            }) {
+                continue;
+            }
             if let Some(id) = c.id {
                 self.remove_container(&id).await;
                 removed += 1;
@@ -496,6 +505,13 @@ impl BatchRunner for DockerBatchRunner {
             .await
             .map_err(map_bollard_err)?;
         for n in networks {
+            if !n
+                .name
+                .as_ref()
+                .is_some_and(|name| name.starts_with(&prefix))
+            {
+                continue;
+            }
             if let Some(id) = n.id
                 && self.client().remove_network(&id).await.is_ok()
             {
@@ -508,7 +524,7 @@ impl BatchRunner for DockerBatchRunner {
 
 /// A Docker-safe container name for a job (`[a-zA-Z0-9_.-]`, at most 60 characters, so the
 /// `-net` / `-gw` suffixes still fit Docker's limits).
-fn container_name(job: &str) -> String {
+fn container_name(job: &str, namespace: Option<&super::DockerResourceNamespace>) -> String {
     let safe: String = job
         .chars()
         .map(|c| {
@@ -520,7 +536,11 @@ fn container_name(job: &str) -> String {
         })
         .collect();
     let safe = safe.trim_start_matches(['-', '.', '_']);
-    format!("nasiko-batch-{}", &safe[..safe.len().min(46)])
+    format!(
+        "{}{}",
+        super::namespace::prefix(namespace, "batch"),
+        &safe[..safe.len().min(46)]
+    )
 }
 
 /// The gateway's nginx config: `/v1/*` to the router, everything else refused.
@@ -619,9 +639,9 @@ mod tests {
 
     #[test]
     fn names_are_docker_safe_and_short() {
-        let name = container_name("eval/run 1:task:2");
+        let name = container_name("eval/run 1:task:2", None);
         assert_eq!(name, "nasiko-batch-eval-run-1-task-2");
-        assert!(container_name(&"x".repeat(200)).len() <= 60);
+        assert!(container_name(&"x".repeat(200), None).len() <= 60);
     }
 
     #[test]

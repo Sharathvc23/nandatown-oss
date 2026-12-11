@@ -693,6 +693,8 @@ pub struct Config {
     /// `nasiko_runtime::DockerRuntimeConfig::agent_memory_volume`.
     /// AGENT_MEMORY_VOLUME, default `"nasiko-agent-memory"`.
     pub agent_memory_volume: String,
+    /// Optional Docker resource namespace; unset preserves legacy names.
+    pub docker_resource_namespace: Option<String>,
     /// Image for the short-lived helper container that pre-creates a
     /// `--writable` agent's subdirectory inside `agent_memory_volume` — see
     /// `nasiko_runtime::DockerRuntimeConfig::agent_memory_init_image`.
@@ -1175,6 +1177,7 @@ impl Config {
             maf_worker_concurrency: env_parse("MAF_WORKER_CONCURRENCY", 4).clamp(1, 32),
             maf_heartbeat_secs: env_parse("MAF_HEARTBEAT_SECS", 20).clamp(5, 120),
             agent_default_memory: env_or("AGENT_DEFAULT_MEMORY", "1Gi"),
+            docker_resource_namespace: std::env::var("DOCKER_RESOURCE_NAMESPACE").ok(),
             agent_memory_volume: env_or("AGENT_MEMORY_VOLUME", "nasiko-agent-memory"),
             agent_memory_init_image: env_or("AGENT_MEMORY_INIT_IMAGE", "alpine:3.21"),
             mcp_toolcount_ttl_seconds: env_parse("MCP_TOOLCOUNT_TTL_SECONDS", 3600),

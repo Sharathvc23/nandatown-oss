@@ -34,6 +34,7 @@ fn docker_runtime_config_default_values() {
 #[test]
 fn docker_runtime_config_custom_construction() {
     let cfg = DockerRuntimeConfig {
+        resource_namespace: None,
         bind_host: "0.0.0.0".to_owned(),
         network: Some("my-net".to_owned()),
         operation_timeout: Duration::from_secs(10),

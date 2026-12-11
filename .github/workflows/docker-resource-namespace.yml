@@ -1,0 +1,40 @@
+name: Docker resource ownership
+on:
+  pull_request:
+    branches: ["sharath/a2a-v1-acceptance-railway"]
+    paths:
+      - 'runtime/**'
+      - 'config/**'
+      - 'server/**'
+      - '.github/workflows/docker-resource-namespace.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: docker-resource-namespace-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p nasiko-runtime --lib --tests
+      - name: Qualify real namespace lifecycle and persistent workspace isolation
+        run: cargo test --locked -p nasiko-runtime --test docker_namespace -- --ignored
+  server-wiring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler libprotobuf-dev
+      - run: cargo check --locked -p nasiko-server

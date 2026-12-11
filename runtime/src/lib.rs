@@ -77,7 +77,7 @@ pub struct NodeInfo {
 
 #[cfg(feature = "docker")]
 pub use docker::{
-    DockerRuntime, DockerRuntimeConfig, DockerStatsProvider,
+    DockerResourceNamespace, DockerRuntime, DockerRuntimeConfig, DockerStatsProvider,
     batch::{BATCH_LABEL, DockerBatchConfig, DockerBatchRunner},
     sandbox::DockerSandboxProvider,
 };

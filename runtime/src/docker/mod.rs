@@ -1,5 +1,7 @@
 pub mod batch;
+mod namespace;
 pub mod sandbox;
+pub use namespace::DockerResourceNamespace;
 mod stats;
 pub use stats::DockerStatsProvider;
 
@@ -43,6 +45,8 @@ use crate::{
 /// Configuration for the Docker runtime backend.
 #[derive(Debug, Clone)]
 pub struct DockerRuntimeConfig {
+    /// Optional ownership scope. None preserves legacy Docker names.
+    pub resource_namespace: Option<DockerResourceNamespace>,
     /// IP address to bind container ports to.
     /// Default: `"127.0.0.1"` (loopback only). Use `"0.0.0.0"` for external access.
     pub bind_host: String,
@@ -91,9 +95,29 @@ pub struct DockerRuntimeConfig {
     pub agent_memory_init_image: String,
 }
 
+impl DockerRuntimeConfig {
+    pub(super) fn workspace_reader_name(&self) -> String {
+        namespace::prefix(self.resource_namespace.as_ref(), "workspace-reader")
+            .trim_end_matches('-')
+            .to_owned()
+    }
+
+    pub(super) fn memory_volume(&self) -> String {
+        match self.resource_namespace.as_ref() {
+            None => self.agent_memory_volume.clone(),
+            Some(namespace) => format!(
+                "{}{}",
+                namespace::prefix(Some(namespace), "memory"),
+                self.agent_memory_volume
+            ),
+        }
+    }
+}
+
 impl Default for DockerRuntimeConfig {
     fn default() -> Self {
         DockerRuntimeConfig {
+            resource_namespace: None,
             bind_host: "127.0.0.1".to_owned(),
             network: None,
             operation_timeout: Duration::from_secs(30),
@@ -175,8 +199,8 @@ impl DockerRuntime {
     }
 
     /// Deterministic container name for an agent: `nasiko-agent-{container_id}`.
-    fn container_name(id: &ContainerId) -> String {
-        format!("nasiko-agent-{}", id.as_str())
+    fn container_name(id: &ContainerId, namespace: Option<&DockerResourceNamespace>) -> String {
+        format!("{}{}", namespace::prefix(namespace, "agent"), id.as_str())
     }
 
     /// Build the registry credentials for image pulls from config, when both
@@ -202,10 +226,15 @@ impl DockerRuntime {
 
     /// Extract the agent ID from a container name, stripping the leading `/` that
     /// Docker adds and the `nasiko-agent-` prefix.
-    fn container_id_from_name(name: &str) -> Option<ContainerId> {
+    fn container_id_from_name(
+        name: &str,
+        namespace: Option<&DockerResourceNamespace>,
+    ) -> Option<ContainerId> {
         // Docker names arrive as "/nasiko-agent-{id}" from the list API
         let stripped = name.strip_prefix('/').unwrap_or(name);
-        stripped.strip_prefix("nasiko-agent-").map(ContainerId::new)
+        stripped
+            .strip_prefix(&namespace::prefix(namespace, "agent"))
+            .map(ContainerId::new)
     }
 
     /// Bring up the shared workspace-reader container if it isn't already.
@@ -216,8 +245,9 @@ impl DockerRuntime {
         ensure_workspace_reader(
             &self.client,
             self.config.operation_timeout,
-            &self.config.agent_memory_volume,
+            &self.config.memory_volume(),
             &self.config.agent_memory_init_image,
+            &self.config.workspace_reader_name(),
         )
         .await
     }
@@ -276,7 +306,8 @@ impl DockerRuntime {
     /// share).
     pub async fn container_networks(&self, container_id: &ContainerId) -> Result<Vec<String>> {
         container_id.validate()?;
-        let name = DockerRuntime::container_name(container_id);
+        let name =
+            DockerRuntime::container_name(container_id, self.config.resource_namespace.as_ref());
         let info = self
             .client
             .inspect_container(&name, None::<InspectContainerOptions>)
@@ -785,8 +816,9 @@ async fn create_and_start(
     image_source: Option<&dyn ImageSource>,
     agent_memory_volume: &str,
     agent_memory_init_image: &str,
+    resource_namespace: Option<&DockerResourceNamespace>,
 ) -> Result<()> {
-    let name = DockerRuntime::container_name(&spec.container_id);
+    let name = DockerRuntime::container_name(&spec.container_id, resource_namespace);
 
     ensure_image_present(
         client,
@@ -805,6 +837,7 @@ async fn create_and_start(
             agent_memory_volume,
             agent_memory_init_image,
             &agent_memory_subpath(spec),
+            resource_namespace,
         )
         .await?;
     }
@@ -918,6 +951,7 @@ async fn ensure_agent_memory_subdir(
     volume: &str,
     init_image: &str,
     subdir: &str,
+    resource_namespace: Option<&DockerResourceNamespace>,
 ) -> Result<()> {
     tokio::time::timeout(
         timeout,
@@ -940,7 +974,11 @@ async fn ensure_agent_memory_subdir(
     // `subdir` is `{owner_id}/{container_id}` — Docker container names can't
     // contain `/`, so sanitize just for the name (the real nested path below,
     // used for `mkdir -p` and the mount, is untouched).
-    let helper_name = format!("nasiko-memory-init-{}", subdir.replace('/', "-"));
+    let helper_name = format!(
+        "{}{}",
+        namespace::prefix(resource_namespace, "memory-init"),
+        subdir.replace('/', "-")
+    );
 
     // Remove any leftover from a previous, interrupted attempt for this same
     // agent — container names are unique daemon-wide, so a stale one here
@@ -1052,10 +1090,9 @@ async fn remove_memory_init_helper(client: &Docker, name: &str) {
 // ── Workspace reader ───────────────────────────────────────────────────────────
 
 /// Name of the single long-lived helper container that reads every agent's
-/// `--writable` directory. One per daemon, not one per request: starting a
+/// `--writable` directory. One per resource namespace, not one per request: starting a
 /// container per download would put its start latency in front of every click,
 /// and N concurrent downloads would mean N containers.
-const WORKSPACE_READER_NAME: &str = "nasiko-workspace-reader";
 
 /// Cap on how many files one `list_workspace` call reports. The volume is
 /// 20Gi-scale, so an agent that writes a deep tree must not turn a UI request
@@ -1079,9 +1116,10 @@ async fn ensure_workspace_reader(
     timeout: Duration,
     volume: &str,
     image: &str,
+    reader_name: &str,
 ) -> Result<()> {
     match client
-        .inspect_container(WORKSPACE_READER_NAME, None::<InspectContainerOptions>)
+        .inspect_container(reader_name, None::<InspectContainerOptions>)
         .await
     {
         Ok(info) => {
@@ -1097,8 +1135,7 @@ async fn ensure_workspace_reader(
             // container holds no state of its own.
             let started = tokio::time::timeout(
                 timeout,
-                client
-                    .start_container(WORKSPACE_READER_NAME, None::<StartContainerOptions<String>>),
+                client.start_container(reader_name, None::<StartContainerOptions<String>>),
             )
             .await;
             match started {
@@ -1108,7 +1145,7 @@ async fn ensure_workspace_reader(
                 _ => {
                     let _ = client
                         .remove_container(
-                            WORKSPACE_READER_NAME,
+                            reader_name,
                             Some(RemoveContainerOptions {
                                 force: true,
                                 ..Default::default()
@@ -1160,7 +1197,7 @@ async fn ensure_workspace_reader(
         timeout,
         client.create_container(
             Some(CreateContainerOptions {
-                name: WORKSPACE_READER_NAME,
+                name: reader_name,
                 platform: None,
             }),
             config,
@@ -1179,7 +1216,7 @@ async fn ensure_workspace_reader(
 
     match tokio::time::timeout(
         timeout,
-        client.start_container(WORKSPACE_READER_NAME, None::<StartContainerOptions<String>>),
+        client.start_container(reader_name, None::<StartContainerOptions<String>>),
     )
     .await
     .map_err(|_| RuntimeError::Timeout("start_container (workspace reader)".to_owned()))?
@@ -1199,10 +1236,15 @@ const WORKSPACE_READER_MOUNT: &str = "/data";
 /// `cmd` is an argv vector, never a shell string — where a shell is genuinely
 /// needed the path is passed as a positional parameter (`sh -c '…' _ "$path"`)
 /// so it is data to the shell, not code.
-async fn exec_capture(client: &Docker, timeout: Duration, cmd: Vec<String>) -> Result<String> {
+async fn exec_capture(
+    client: &Docker,
+    reader_name: &str,
+    timeout: Duration,
+    cmd: Vec<String>,
+) -> Result<String> {
     let exec = client
         .create_exec(
-            WORKSPACE_READER_NAME,
+            reader_name,
             CreateExecOptions {
                 attach_stdout: Some(true),
                 attach_stderr: Some(true),
@@ -1261,11 +1303,12 @@ async fn exec_capture(client: &Docker, timeout: Duration, cmd: Vec<String>) -> R
 /// truncated body would be silently wrong.
 async fn exec_stream(
     client: &Docker,
+    reader_name: &str,
     cmd: Vec<String>,
 ) -> Result<futures_util::stream::BoxStream<'static, Result<bytes::Bytes>>> {
     let exec = client
         .create_exec(
-            WORKSPACE_READER_NAME,
+            reader_name,
             CreateExecOptions {
                 attach_stdout: Some(true),
                 attach_stderr: Some(true),
@@ -1596,8 +1639,9 @@ async fn inspect_to_status(
     container_id: &ContainerId,
     network: Option<&str>,
     timeout: Duration,
+    resource_namespace: Option<&DockerResourceNamespace>,
 ) -> Result<DeploymentStatus> {
-    let name = DockerRuntime::container_name(container_id);
+    let name = DockerRuntime::container_name(container_id, resource_namespace);
 
     let info = match tokio::time::timeout(
         timeout,
@@ -1654,7 +1698,10 @@ impl ContainerRuntime for DockerRuntime {
     async fn deploy(&self, spec: &DeploymentSpec) -> Result<DeploymentStatus> {
         spec.validate()?;
 
-        let name = DockerRuntime::container_name(&spec.container_id);
+        let name = DockerRuntime::container_name(
+            &spec.container_id,
+            self.config.resource_namespace.as_ref(),
+        );
         let timeout = self.config.operation_timeout;
         // Only the MCP-server-upload build path sets `network_override` — every
         // existing agent deploy falls through to the runtime's default network.
@@ -1683,8 +1730,9 @@ impl ContainerRuntime for DockerRuntime {
                     self.config.registry_host.as_deref(),
                     registry_credentials.as_ref(),
                     self.image_source.as_deref(),
-                    &self.config.agent_memory_volume,
+                    &self.config.memory_volume(),
                     &self.config.agent_memory_init_image,
+                    self.config.resource_namespace.as_ref(),
                 )
                 .await?;
             }
@@ -1775,21 +1823,30 @@ impl ContainerRuntime for DockerRuntime {
                         self.config.registry_host.as_deref(),
                         registry_credentials.as_ref(),
                         self.image_source.as_deref(),
-                        &self.config.agent_memory_volume,
+                        &self.config.memory_volume(),
                         &self.config.agent_memory_init_image,
+                        self.config.resource_namespace.as_ref(),
                     )
                     .await?;
                 }
             }
         }
 
-        inspect_to_status(&self.client, &spec.container_id, network, timeout).await
+        inspect_to_status(
+            &self.client,
+            &spec.container_id,
+            network,
+            timeout,
+            self.config.resource_namespace.as_ref(),
+        )
+        .await
     }
 
     #[instrument(skip(self))]
     async fn destroy(&self, container_id: &ContainerId) -> Result<()> {
         container_id.validate()?;
-        let name = DockerRuntime::container_name(container_id);
+        let name =
+            DockerRuntime::container_name(container_id, self.config.resource_namespace.as_ref());
         let timeout = self.config.operation_timeout;
 
         match tokio::time::timeout(
@@ -1845,7 +1902,8 @@ impl ContainerRuntime for DockerRuntime {
     #[instrument(skip(self))]
     async fn scale(&self, container_id: &ContainerId, replicas: u32) -> Result<()> {
         container_id.validate()?;
-        let name = DockerRuntime::container_name(container_id);
+        let name =
+            DockerRuntime::container_name(container_id, self.config.resource_namespace.as_ref());
         let timeout = self.config.operation_timeout;
 
         // Verify the container exists
@@ -1912,7 +1970,8 @@ impl ContainerRuntime for DockerRuntime {
     #[instrument(skip(self))]
     async fn restart(&self, container_id: &ContainerId) -> Result<()> {
         container_id.validate()?;
-        let name = DockerRuntime::container_name(container_id);
+        let name =
+            DockerRuntime::container_name(container_id, self.config.resource_namespace.as_ref());
         let timeout = self.config.operation_timeout;
 
         tokio::time::timeout(
@@ -1941,6 +2000,7 @@ impl ContainerRuntime for DockerRuntime {
             container_id,
             self.config.network.as_deref(),
             self.config.operation_timeout,
+            self.config.resource_namespace.as_ref(),
         )
         .await
     }
@@ -1950,7 +2010,13 @@ impl ContainerRuntime for DockerRuntime {
         let timeout = self.config.operation_timeout;
         let mut filters: HashMap<String, Vec<String>> = HashMap::new();
         // Anchor with ^/ to avoid substring matches (e.g. old-nasiko-agent-foo)
-        filters.insert("name".to_owned(), vec!["^/nasiko-agent-".to_owned()]);
+        filters.insert(
+            "name".to_owned(),
+            vec![format!(
+                "^/{}",
+                namespace::prefix(self.config.resource_namespace.as_ref(), "agent")
+            )],
+        );
 
         let options = ListContainersOptions::<String> {
             all: true,
@@ -1973,7 +2039,10 @@ impl ContainerRuntime for DockerRuntime {
                 .map(String::as_str)
                 .unwrap_or("");
 
-            let Some(container_id) = DockerRuntime::container_id_from_name(name) else {
+            let Some(container_id) = DockerRuntime::container_id_from_name(
+                name,
+                self.config.resource_namespace.as_ref(),
+            ) else {
                 continue;
             };
 
@@ -2005,7 +2074,13 @@ impl ContainerRuntime for DockerRuntime {
         let timeout = self.config.operation_timeout;
         let mut filters: HashMap<String, Vec<String>> = HashMap::new();
         // Anchor with ^/ to avoid substring matches (e.g. old-nasiko-agent-foo)
-        filters.insert("name".to_owned(), vec!["^/nasiko-agent-".to_owned()]);
+        filters.insert(
+            "name".to_owned(),
+            vec![format!(
+                "^/{}",
+                namespace::prefix(self.config.resource_namespace.as_ref(), "agent")
+            )],
+        );
 
         let options = ListContainersOptions::<String> {
             all: false, // running containers only — stopped instances are not billable
@@ -2032,7 +2107,10 @@ impl ContainerRuntime for DockerRuntime {
                 .map(String::as_str)
                 .unwrap_or("");
 
-            let Some(container_id) = DockerRuntime::container_id_from_name(name) else {
+            let Some(container_id) = DockerRuntime::container_id_from_name(
+                name,
+                self.config.resource_namespace.as_ref(),
+            ) else {
                 continue;
             };
 
@@ -2076,7 +2154,8 @@ impl ContainerRuntime for DockerRuntime {
     #[instrument(skip(self))]
     async fn endpoint(&self, container_id: &ContainerId) -> Result<String> {
         container_id.validate()?;
-        let name = DockerRuntime::container_name(container_id);
+        let name =
+            DockerRuntime::container_name(container_id, self.config.resource_namespace.as_ref());
         let timeout = self.config.operation_timeout;
 
         let info = tokio::time::timeout(
@@ -2109,7 +2188,8 @@ impl ContainerRuntime for DockerRuntime {
         container_id.validate()?;
         attach.validate()?;
 
-        let name = DockerRuntime::container_name(container_id);
+        let name =
+            DockerRuntime::container_name(container_id, self.config.resource_namespace.as_ref());
 
         // The agent works out of its writable mount root. That folder is already
         // scoped on the shared volume (to `<owner_id>/<container_id>`) by the
@@ -2197,7 +2277,8 @@ impl ContainerRuntime for DockerRuntime {
     async fn logs(&self, container_id: &ContainerId, tail: u32) -> Result<Vec<String>> {
         container_id.validate()?;
         let tail = tail.min(10_000);
-        let name = DockerRuntime::container_name(container_id);
+        let name =
+            DockerRuntime::container_name(container_id, self.config.resource_namespace.as_ref());
         let timeout = self.config.operation_timeout;
 
         let options = LogsOptions::<String> {
@@ -2242,6 +2323,7 @@ impl ContainerRuntime for DockerRuntime {
         // has no subdirectory at all — an empty listing, not an error.
         let stdout = exec_capture(
             &self.client,
+            &self.config.workspace_reader_name(),
             self.config.operation_timeout,
             vec![
                 "sh".to_owned(),
@@ -2281,6 +2363,7 @@ impl ContainerRuntime for DockerRuntime {
         // than an empty download.
         let size = exec_capture(
             &self.client,
+            &self.config.workspace_reader_name(),
             self.config.operation_timeout,
             vec![
                 "sh".to_owned(),
@@ -2299,6 +2382,7 @@ impl ContainerRuntime for DockerRuntime {
 
         let stream = exec_stream(
             &self.client,
+            &self.config.workspace_reader_name(),
             vec![
                 "sh".to_owned(),
                 "-c".to_owned(),

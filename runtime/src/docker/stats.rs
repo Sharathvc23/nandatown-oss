@@ -27,6 +27,7 @@ const COMPOSE_SERVICE_LABEL: &str = "com.docker.compose.service";
 pub struct DockerStatsProvider {
     client: Docker,
     names: Option<Arc<dyn AgentNameResolver>>,
+    namespace: Option<super::DockerResourceNamespace>,
 }
 
 impl std::fmt::Debug for DockerStatsProvider {
@@ -42,6 +43,7 @@ impl DockerStatsProvider {
         Self {
             client,
             names: None,
+            namespace: None,
         }
     }
 
@@ -61,6 +63,25 @@ impl DockerStatsProvider {
         let client = Docker::connect_with_local_defaults()
             .map_err(|e| RuntimeError::BackendUnreachable(e.to_string()))?;
         Ok(Self::new(client))
+    }
+
+    /// Restrict container samples to this runtime scope and its Compose project.
+    /// Host totals still describe the shared physical host.
+    pub fn with_resource_namespace(
+        mut self,
+        namespace: Option<super::DockerResourceNamespace>,
+    ) -> Self {
+        self.namespace = namespace;
+        self
+    }
+
+    fn agent_id<'a>(&self, name: &'a str) -> Option<&'a str> {
+        match self.namespace.as_ref() {
+            None => crate::stats::agent_id_from_name(name),
+            Some(namespace) => {
+                name.strip_prefix(&super::namespace::prefix(Some(namespace), "agent"))
+            }
+        }
     }
 
     /// Attach a resolver so agent containers show their registered names instead
@@ -187,7 +208,7 @@ fn network_totals(stats: &Stats) -> (u64, u64) {
 #[async_trait]
 impl ResourceStatsProvider for DockerStatsProvider {
     async fn platform_stats(&self) -> Result<PlatformStats> {
-        let containers = self
+        let mut containers = self
             .client
             .list_containers(Some(ListContainersOptions::<String> {
                 all: true,
@@ -195,6 +216,26 @@ impl ResourceStatsProvider for DockerStatsProvider {
             }))
             .await
             .map_err(|e| RuntimeError::BackendUnreachable(e.to_string()))?;
+
+        if let Some(namespace) = self.namespace.as_ref() {
+            containers.retain(|container| {
+                let project = container
+                    .labels
+                    .as_ref()
+                    .and_then(|labels| labels.get("com.docker.compose.project"));
+                project.is_some_and(|project| project == namespace.as_str())
+                    || container.names.as_ref().is_some_and(|names| {
+                        names.iter().any(|name| {
+                            ["agent", "sbx", "batch", "memory-init"].iter().any(|kind| {
+                                name.trim_start_matches('/')
+                                    .starts_with(&super::namespace::prefix(Some(namespace), kind))
+                            }) || name.trim_start_matches('/')
+                                == super::namespace::prefix(Some(namespace), "workspace-reader")
+                                    .trim_end_matches('-')
+                        })
+                    })
+            });
+        }
 
         // Sample concurrently. Serially this is one round trip each, and a dozen
         // containers would push the handler into whole seconds.
@@ -238,15 +279,20 @@ impl ResourceStatsProvider for DockerStatsProvider {
             ));
         }
 
+        for row in &mut out {
+            if self.agent_id(&row.name).is_some() {
+                row.group = crate::stats::StatsGroup::AgentRuntime;
+            }
+        }
         if let Some(resolver) = &self.names {
             let ids: Vec<String> = out
                 .iter()
-                .filter_map(|c| crate::stats::agent_id_from_name(&c.name).map(str::to_owned))
+                .filter_map(|c| self.agent_id(&c.name).map(str::to_owned))
                 .collect();
             if !ids.is_empty() {
                 let resolved = resolver.resolve(&ids).await;
                 for c in &mut out {
-                    if let Some(id) = crate::stats::agent_id_from_name(&c.name)
+                    if let Some(id) = self.agent_id(&c.name)
                         && let Some(display) = resolved.get(id)
                     {
                         c.display_name = display.clone();
@@ -272,7 +318,9 @@ impl ResourceStatsProvider for DockerStatsProvider {
         // named `old-nasiko-agent-<id>-backup` — and this result is returned to a
         // caller authorised for exactly one agent, so a loose match here would be
         // an access-control hole, not just a cosmetic bug.
-        let name = format!("nasiko-agent-{agent_id}");
+        let id = crate::ContainerId::new(agent_id);
+        id.validate()?;
+        let name = super::DockerRuntime::container_name(&id, self.namespace.as_ref());
         let mut filters = HashMap::new();
         filters.insert("name".to_owned(), vec![format!("^/{name}$")]);
 
@@ -286,7 +334,11 @@ impl ResourceStatsProvider for DockerStatsProvider {
             .await
             .map_err(|e| RuntimeError::BackendUnreachable(e.to_string()))?;
 
-        let Some(c) = found.into_iter().next() else {
+        let Some(c) = found.into_iter().find(|c| {
+            c.names
+                .as_ref()
+                .is_some_and(|names| names.iter().any(|n| n.trim_start_matches('/') == name))
+        }) else {
             return Ok(None);
         };
         let raw_name = match c.names.as_ref().and_then(|n| n.first()) {
@@ -299,6 +351,7 @@ impl ResourceStatsProvider for DockerStatsProvider {
         // `classify` fall through to the `nasiko-agent-` prefix rule.
         let mut stats = to_container_stats(&raw_name, None, c.state.as_deref(), sample.as_ref());
 
+        stats.group = crate::stats::StatsGroup::AgentRuntime;
         if let Some(resolver) = &self.names {
             let resolved = resolver.resolve(&[agent_id.to_owned()]).await;
             if let Some(display) = resolved.get(agent_id) {
