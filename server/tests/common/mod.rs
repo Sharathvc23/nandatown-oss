@@ -991,6 +991,7 @@ fn test_config(db_url: String, redis_url: String, s3_endpoint: String) -> Config
         delegation_audience: "nasiko-cp-test".to_string(),
         delegation_enabled: true,
         database_url: db_url,
+        database_migration_policy: nasiko_config::MigrationPolicy::Compatible,
         redis_url,
         agent_runtime: "local".into(),
         k8s_namespace: "nasiko-test".into(),
@@ -1114,6 +1115,7 @@ fn test_config(db_url: String, redis_url: String, s3_endpoint: String) -> Config
         github_callback_url: None,
         github_central_callback_url: None,
         docker_agent_network: None,
+        docker_resource_namespace: None,
         oci_registry_host: None,
         container_hours_poll_secs: 0, // disabled so the background loop never races tests driving reconcile_once directly
         trace_usage_sync_secs: 0,
