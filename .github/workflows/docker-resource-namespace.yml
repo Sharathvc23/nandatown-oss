@@ -6,6 +6,7 @@ on:
       - 'runtime/**'
       - 'config/**'
       - 'server/**'
+      - 'bench-support/**'
       - '.github/workflows/docker-resource-namespace.yml'
   pull_request:
     branches: ["sharath/a2a-v1-acceptance-railway"]
@@ -13,6 +14,7 @@ on:
       - 'runtime/**'
       - 'config/**'
       - 'server/**'
+      - 'bench-support/**'
       - '.github/workflows/docker-resource-namespace.yml'
   workflow_dispatch:
 permissions:
@@ -48,13 +50,13 @@ jobs:
           POSTGRES_PASSWORD: qualification
         ports: ['5432:5432']
         options: >-
-          --health-cmd 'pg_isready -U postgres'
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler libprotobuf-dev
-      - run: cargo check --locked -p nasiko-server
+      - run: cargo check --locked -p nasiko-server -p nasiko-bench-support
       - name: Qualify populated migrations and refused rollback
         run: cargo test --locked -p nasiko-server --test migration_policy
