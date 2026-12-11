@@ -1,0 +1,19 @@
+name: MCP forwarding boundary
+on:
+  pull_request:
+    branches: ['sharath/a2a-v1-acceptance-railway']
+    paths: ['agent-proxy/**', '.github/workflows/mcp-forwarding.yml']
+  push:
+    branches: ['sharath/a2a-v1-acceptance-railway']
+    paths: ['agent-proxy/**', '.github/workflows/mcp-forwarding.yml']
+permissions:
+  contents: read
+jobs:
+  forwarding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p nasiko-agent-proxy --lib
