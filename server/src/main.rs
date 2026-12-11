@@ -90,6 +90,10 @@ async fn main() {
     let db =
         connect_to_postgres_with_retry(&config.database_url, config.database_max_connections).await;
 
+    // Reject incompatible schemas before constructing workload providers.
+    nasiko_server::state::AppState::run_migrations_with_policy(&db, config.database_migration_policy)
+        .await;
+
     let jwt_secret = nasiko_utils::required_env("JWT_SECRET")
         .unwrap_or_else(|e| nasiko_config::exit_invalid_config(e));
     let auth: Arc<dyn nasiko_auth::AuthService> =
@@ -134,7 +138,6 @@ async fn main() {
         nasiko_server::sandbox_wiring::connect_docker_sandbox(&config, Some(image_source)).await;
     let sandbox = nasiko_server::sandbox_wiring::build_sandbox_provider(&config, docker_sandbox);
 
-    nasiko_server::state::AppState::run_migrations(&db).await;
     let agent_scaling = Arc::new(nasiko_server::agent_scaling::SingleReplica::new(
         runtime.clone(),
         db.clone(),

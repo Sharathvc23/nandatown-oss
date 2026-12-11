@@ -40,9 +40,21 @@ jobs:
     env:
       CARGO_BUILD_JOBS: '2'
       CARGO_PROFILE_DEV_DEBUG: '0'
+      DATABASE_URL: postgres://postgres:qualification@localhost:5432/postgres
+    services:
+      postgres:
+        image: pgvector/pgvector@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_PASSWORD: qualification
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd 'pg_isready -U postgres'
+          --health-interval 5s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler libprotobuf-dev
       - run: cargo check --locked -p nasiko-server
+      - name: Qualify populated migrations and refused rollback
+        run: cargo test --locked -p nasiko-server --test migration_policy
