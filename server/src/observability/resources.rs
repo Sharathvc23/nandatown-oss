@@ -93,7 +93,14 @@ pub fn build_provider(config: &Config, db: PgPool) -> Arc<dyn ResourceStatsProvi
         "kubernetes" | "k8s" | "simulated" => Arc::new(nasiko_runtime::UnsupportedStatsProvider {
             runtime: config.agent_runtime.clone(),
         }),
-        other => match nasiko_runtime::DockerStatsProvider::connect() {
+        other => match nasiko_runtime::DockerStatsProvider::connect().and_then(|provider| {
+            let namespace = config
+                .docker_resource_namespace
+                .as_ref()
+                .map(|s| nasiko_runtime::DockerResourceNamespace::new(s.clone()))
+                .transpose()?;
+            Ok(provider.with_resource_namespace(namespace))
+        }) {
             Ok(p) => Arc::new(nasiko_runtime::CachedStatsProvider::new(
                 p.with_agent_names(Arc::new(DbAgentNames { db })),
                 STATS_CACHE_TTL,

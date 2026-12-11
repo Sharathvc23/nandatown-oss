@@ -44,7 +44,6 @@ use crate::sandbox::{
 use crate::stats::cpu_percent;
 use crate::{ImageSource, ResourceLimits};
 
-const NAME_PREFIX: &str = "nasiko-sbx-";
 /// Appended to the container name to name the sandbox's scratch volume.
 const SCRATCH_VOLUME_SUFFIX: &str = "-scratch";
 const LABEL_KEY: &str = "nasiko.com/sandbox-key";
@@ -101,6 +100,18 @@ impl DockerSandboxProvider {
                 image_source,
             },
         }
+    }
+
+    fn check_handle(&self, handle: &SandboxHandle) -> Result<()> {
+        if handle.provider != SandboxProviderKind::Docker
+            || handle.backend_ref
+                != container_name(&handle.key, self.config().resource_namespace.as_ref())
+        {
+            return Err(RuntimeError::InvalidSpec(
+                "sandbox handle belongs to a different provider, key or resource namespace".into(),
+            ));
+        }
+        Ok(())
     }
 
     fn client(&self) -> &Docker {
@@ -195,7 +206,7 @@ impl DockerSandboxProvider {
     /// removal leaves behind can still be traced to its sandbox. Idempotent.
     async fn create_scratch_volume(&self, key: &SandboxKey) -> Result<()> {
         let options = CreateVolumeOptions {
-            name: scratch_volume(key),
+            name: scratch_volume(key, self.config().resource_namespace.as_ref()),
             labels: scratch_volume_labels(key),
             ..Default::default()
         };
@@ -210,7 +221,7 @@ impl DockerSandboxProvider {
         if !key.has_scratch() {
             return;
         }
-        let volume = scratch_volume(key);
+        let volume = scratch_volume(key, self.config().resource_namespace.as_ref());
         let call = self.client().remove_volume(&volume, None);
         if let Err(e) = self
             .bounded_tolerating("remove_volume", call, is_not_found)
@@ -257,9 +268,10 @@ impl DockerSandboxProvider {
             ensure_agent_memory_subdir(
                 self.client(),
                 self.config().operation_timeout,
-                &self.config().agent_memory_volume,
+                &self.config().memory_volume(),
                 &self.config().agent_memory_init_image,
                 &workspace_subpath(ws.owner_id, &ws.container_id, &spec.key),
+                self.config().resource_namespace.as_ref(),
             )
             .await?;
         }
@@ -271,13 +283,14 @@ impl DockerSandboxProvider {
             ensure_agent_memory_subdir(
                 self.client(),
                 self.config().operation_timeout,
-                &scratch_volume(&spec.key),
+                &scratch_volume(&spec.key, self.config().resource_namespace.as_ref()),
                 &self.config().agent_memory_init_image,
                 &spec.key.name(),
+                self.config().resource_namespace.as_ref(),
             )
             .await?;
         }
-        let name = container_name(&spec.key);
+        let name = container_name(&spec.key, self.config().resource_namespace.as_ref());
         let options = CreateContainerOptions {
             name: name.as_str(),
             platform: None,
@@ -292,7 +305,7 @@ impl DockerSandboxProvider {
 
     /// One inspect-then-act pass. `Ok(None)` means the container vanished mid-pass.
     async fn acquire_once(&self, spec: &SandboxSpec) -> Result<Option<()>> {
-        let name = container_name(&spec.key);
+        let name = container_name(&spec.key, self.config().resource_namespace.as_ref());
         let mut existing = self.inspect(&name).await?;
         // A `dead` container cannot be started again; remove it and recreate.
         if existing.as_ref().is_some_and(is_dead) {
@@ -492,8 +505,12 @@ impl AttachTarget {
 // ── Pure helpers ───────────────────────────────────────────────────────────────
 
 /// `nasiko-sbx-<key name>`.
-fn container_name(key: &SandboxKey) -> String {
-    format!("{NAME_PREFIX}{}", key.name())
+fn container_name(key: &SandboxKey, namespace: Option<&super::DockerResourceNamespace>) -> String {
+    format!(
+        "{}{}",
+        super::namespace::prefix(namespace, "sbx"),
+        key.name()
+    )
 }
 
 /// The workspace directory a sandbox mounts.
@@ -683,11 +700,14 @@ fn sandbox_host_config(spec: &SandboxSpec, config: &DockerRuntimeConfig) -> Host
     let workspace = spec.workspace.as_ref().map(|ws| {
         without_copy_up(volume_subpath_mount(
             WORKSPACE_MOUNT,
-            &config.agent_memory_volume,
+            &config.memory_volume(),
             &workspace_subpath(ws.owner_id, &ws.container_id, &spec.key),
         ))
     });
-    let scratch = spec.key.has_scratch().then(|| scratch_mount(&spec.key));
+    let scratch = spec
+        .key
+        .has_scratch()
+        .then(|| scratch_mount(&spec.key, config.resource_namespace.as_ref()));
     let mounts: Vec<Mount> = workspace.into_iter().chain(scratch).collect();
     HostConfig {
         port_bindings: Some(port_bindings),
@@ -704,10 +724,10 @@ fn sandbox_host_config(spec: &SandboxSpec, config: &DockerRuntimeConfig) -> Host
 /// daemon's local disk, kept while the container is stopped and removed with it on `release`.
 /// Docker does not cap a local volume's size. The directory mounted is one inside the volume,
 /// because the init helper hands a directory, not a volume's root, to uid 65534.
-fn scratch_mount(key: &SandboxKey) -> Mount {
+fn scratch_mount(key: &SandboxKey, namespace: Option<&super::DockerResourceNamespace>) -> Mount {
     without_copy_up(volume_subpath_mount(
         HARNESS_SCRATCH_DIR,
-        &scratch_volume(key),
+        &scratch_volume(key, namespace),
         &key.name(),
     ))
 }
@@ -726,8 +746,8 @@ fn without_copy_up(mut mount: Mount) -> Mount {
 
 /// `nasiko-sbx-<key name>-scratch`: one volume per sandbox, so removing it takes exactly that
 /// sandbox's scratch.
-fn scratch_volume(key: &SandboxKey) -> String {
-    format!("{}{SCRATCH_VOLUME_SUFFIX}", container_name(key))
+fn scratch_volume(key: &SandboxKey, namespace: Option<&super::DockerResourceNamespace>) -> String {
+    format!("{}{SCRATCH_VOLUME_SUFFIX}", container_name(key, namespace))
 }
 
 /// The sandbox key and kind, as its container carries them
@@ -808,17 +828,21 @@ impl SandboxProvider for DockerSandboxProvider {
                 return Ok(SandboxHandle {
                     key: spec.key.clone(),
                     provider: SandboxProviderKind::Docker,
-                    backend_ref: container_name(&spec.key),
+                    backend_ref: container_name(
+                        &spec.key,
+                        self.config().resource_namespace.as_ref(),
+                    ),
                 });
             }
         }
         Err(RuntimeError::SandboxNotFound(format!(
             "docker:{}",
-            container_name(&spec.key)
+            container_name(&spec.key, self.config().resource_namespace.as_ref())
         )))
     }
 
     async fn attach(&self, handle: &SandboxHandle) -> Result<SandboxTransport> {
+        self.check_handle(handle)?;
         let info = self
             .inspect(&handle.backend_ref)
             .await?
@@ -834,6 +858,7 @@ impl SandboxProvider for DockerSandboxProvider {
     }
 
     async fn status(&self, handle: &SandboxHandle) -> Result<SandboxState> {
+        self.check_handle(handle)?;
         Ok(self
             .inspect(&handle.backend_ref)
             .await?
@@ -841,6 +866,7 @@ impl SandboxProvider for DockerSandboxProvider {
     }
 
     async fn suspend(&self, handle: &SandboxHandle) -> Result<()> {
+        self.check_handle(handle)?;
         let call = self.client().stop_container(
             &handle.backend_ref,
             Some(StopContainerOptions { t: STOP_GRACE_SECS }),
@@ -854,6 +880,7 @@ impl SandboxProvider for DockerSandboxProvider {
     }
 
     async fn release(&self, handle: &SandboxHandle) -> Result<()> {
+        self.check_handle(handle)?;
         // The workspace subdirectory is left on disk: it is persistent by contract. The scratch
         // volume goes with the container: what it holds regenerates.
         self.remove(&handle.backend_ref).await?;
@@ -863,7 +890,8 @@ impl SandboxProvider for DockerSandboxProvider {
 
     /// A resumed container is the one created, env and all: only `release` (which keeps the
     /// workspace subdirectory) and a fresh `acquire` change its env.
-    async fn resume_takes_new_env(&self, _handle: &SandboxHandle) -> Result<bool> {
+    async fn resume_takes_new_env(&self, handle: &SandboxHandle) -> Result<bool> {
+        self.check_handle(handle)?;
         Ok(false)
     }
 
@@ -874,6 +902,7 @@ impl SandboxProvider for DockerSandboxProvider {
     /// sandboxes must do so concurrently. Never reports 0 for "no sample": when no CPU figure
     /// can be derived the result is `Internal("no cpu sample")` so the caller skips the tick.
     async fn stats(&self, handle: &SandboxHandle) -> Result<SandboxStats> {
+        self.check_handle(handle)?;
         let info = self.inspect(&handle.backend_ref).await?;
         require_running_for_stats(info.as_ref().map(state_of), handle)?;
         let opts = StatsOptions {
@@ -903,10 +932,19 @@ impl SandboxProvider for DockerSandboxProvider {
     async fn list(&self) -> Result<Vec<SandboxInfo>> {
         let options = ListContainersOptions {
             all: true,
-            filters: HashMap::from([(
-                "label".to_owned(),
-                vec![format!("{LABEL_WORKLOAD}={WORKLOAD_SANDBOX}")],
-            )]),
+            filters: HashMap::from([
+                (
+                    "label".to_owned(),
+                    vec![format!("{LABEL_WORKLOAD}={WORKLOAD_SANDBOX}")],
+                ),
+                (
+                    "name".to_owned(),
+                    vec![format!(
+                        "^/{}",
+                        super::namespace::prefix(self.config().resource_namespace.as_ref(), "sbx")
+                    )],
+                ),
+            ]),
             ..Default::default()
         };
         let call = self.client().list_containers(Some(options));
@@ -926,7 +964,14 @@ impl SandboxProvider for DockerSandboxProvider {
                 .state
                 .as_deref()
                 .and_then(|s| ContainerStateStatusEnum::from_str(s).ok());
-            let backend_ref = container_name(&key);
+            let backend_ref = container_name(&key, self.config().resource_namespace.as_ref());
+            if !summary.names.as_ref().is_some_and(|names| {
+                names
+                    .iter()
+                    .any(|n| n.trim_start_matches('/') == backend_ref)
+            }) {
+                continue;
+            }
             let state = map_status(status);
             // The list API omits `StartedAt`, so a running sandbox is inspected for it: the
             // FinOps meter keys a sandbox's minutes on it, and without it falls back to when
@@ -957,6 +1002,62 @@ impl SandboxProvider for DockerSandboxProvider {
 mod tests {
     use super::*;
     use bollard::models::{ContainerConfig, ContainerState, EndpointSettings, NetworkSettings};
+
+    #[tokio::test]
+    async fn foreign_handles_fail_before_daemon_io() {
+        let client =
+            Docker::connect_with_http("http://127.0.0.1:1", 1, bollard::API_DEFAULT_VERSION)
+                .unwrap();
+        let config = DockerRuntimeConfig {
+            resource_namespace: Some(super::super::DockerResourceNamespace::new("town-a").unwrap()),
+            ..Default::default()
+        };
+        let provider = DockerSandboxProvider::new(client, config, None);
+        let key = session_key();
+        let own_name = container_name(&key, provider.config().resource_namespace.as_ref());
+        let foreign_scope = super::super::DockerResourceNamespace::new("town-b").unwrap();
+        let foreign = SandboxHandle {
+            key: key.clone(),
+            provider: SandboxProviderKind::Docker,
+            backend_ref: container_name(&key, Some(&foreign_scope)),
+        };
+        let mut wrong_provider = foreign.clone();
+        wrong_provider.provider = SandboxProviderKind::Pod;
+        wrong_provider.backend_ref = own_name.clone();
+        let wrong_key = SandboxHandle {
+            key: SandboxKey::Session {
+                session_id: Uuid::new_v4(),
+            },
+            provider: SandboxProviderKind::Docker,
+            backend_ref: own_name,
+        };
+        for handle in [foreign, wrong_provider, wrong_key] {
+            assert!(matches!(
+                provider.attach(&handle).await,
+                Err(RuntimeError::InvalidSpec(_))
+            ));
+            assert!(matches!(
+                provider.status(&handle).await,
+                Err(RuntimeError::InvalidSpec(_))
+            ));
+            assert!(matches!(
+                provider.suspend(&handle).await,
+                Err(RuntimeError::InvalidSpec(_))
+            ));
+            assert!(matches!(
+                provider.release(&handle).await,
+                Err(RuntimeError::InvalidSpec(_))
+            ));
+            assert!(matches!(
+                provider.stats(&handle).await,
+                Err(RuntimeError::InvalidSpec(_))
+            ));
+            assert!(matches!(
+                provider.resume_takes_new_env(&handle).await,
+                Err(RuntimeError::InvalidSpec(_))
+            ));
+        }
+    }
 
     #[test]
     fn only_a_container_this_call_created_is_rolled_back() {
@@ -1055,7 +1156,7 @@ mod tests {
     fn container_name_prefixes_key_name() {
         let key = SandboxKey::Session { session_id: id() };
         assert_eq!(
-            container_name(&key),
+            container_name(&key, None),
             "nasiko-sbx-s-123e4567-e89b-12d3-a456-426614174000"
         );
     }
@@ -1328,10 +1429,13 @@ mod tests {
         let other = SandboxKey::Session {
             session_id: Uuid::nil(),
         };
-        assert_ne!(scratch_volume(&session_key()), scratch_volume(&other));
+        assert_ne!(
+            scratch_volume(&session_key(), None),
+            scratch_volume(&other, None)
+        );
         assert_eq!(
-            scratch_volume(&session_key()),
-            format!("{}-scratch", container_name(&session_key()))
+            scratch_volume(&session_key(), None),
+            format!("{}-scratch", container_name(&session_key(), None))
         );
     }
 

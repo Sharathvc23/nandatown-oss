@@ -52,7 +52,7 @@ impl BatchRunner for SwappableBatchRunner {
 /// `EVAL_ROUTER_URL` over the agents' network (`DOCKER_AGENT_NETWORK`).
 pub async fn connect_docker_runner(config: &Config) -> Result<Arc<dyn BatchRunner>> {
     let runtime =
-        nasiko_runtime::DockerRuntime::new(crate::runtime::docker_runtime_config(config)).await?;
+        nasiko_runtime::DockerRuntime::new(crate::runtime::docker_runtime_config(config)?).await?;
     Ok(Arc::new(nasiko_runtime::DockerBatchRunner::new(
         runtime,
         nasiko_runtime::DockerBatchConfig {

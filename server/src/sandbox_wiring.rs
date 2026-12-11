@@ -34,12 +34,14 @@ pub async fn connect_docker_sandbox(
     if config.sandbox_provider != SandboxProviderSetting::Docker {
         return None;
     }
-    match connect_docker_sandbox_provider(
-        crate::runtime::docker_runtime_config(config),
-        image_source,
-    )
-    .await
-    {
+    let docker_config = match crate::runtime::docker_runtime_config(config) {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::warn!(%error, "invalid Docker sandbox resource configuration");
+            return None;
+        }
+    };
+    match connect_docker_sandbox_provider(docker_config, image_source).await {
         Ok(provider) => Some(provider),
         Err(e) => {
             tracing::warn!(error = %e, "docker sandbox provider unavailable");
