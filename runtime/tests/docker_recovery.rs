@@ -2,7 +2,9 @@
 #![cfg(all(feature = "docker", unix))]
 
 use std::collections::HashMap;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::panic::AssertUnwindSafe;
+use std::path::PathBuf;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -15,15 +17,19 @@ use nasiko_runtime::{
     SandboxProvider, SandboxSpec, SandboxState, TransportKind,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream, UnixStream};
+use tokio::net::{UnixListener, UnixStream};
 use uuid::Uuid;
+
+#[path = "support/http.rs"]
+mod http;
 
 const IMAGE: &str = "docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662";
 
-/// A test-only, loopback proxy. It forwards actual Docker requests to the local
+/// A test-only, owner-accessible proxy. It forwards actual Docker requests to the local
 /// Unix socket, then cuts all connectivity once Docker confirms a sandbox create.
 struct BlackoutProxy {
-    address: String,
+    path: PathBuf,
+    directory: PathBuf,
     tripped: Arc<AtomicBool>,
     task: tokio::task::JoinHandle<()>,
 }
@@ -31,13 +37,23 @@ struct BlackoutProxy {
 impl Drop for BlackoutProxy {
     fn drop(&mut self) {
         self.task.abort();
+        let _ = std::fs::remove_file(&self.path);
+        let _ = std::fs::remove_dir(&self.directory);
     }
 }
 
 impl BlackoutProxy {
     async fn start() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
+        // Do not make a privileged Docker socket accessible to other local
+        // users through an unauthenticated TCP port, even during a short test.
+        let directory = std::env::temp_dir().join(format!("nasiko-recovery-{}", Uuid::new_v4()));
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&directory)
+            .unwrap();
+        let path = directory.join("proxy.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
         let tripped = Arc::new(AtomicBool::new(false));
         let state = tripped.clone();
         let socket = match std::env::var("DOCKER_HOST") {
@@ -70,7 +86,8 @@ impl BlackoutProxy {
             }
         });
         Self {
-            address,
+            path,
+            directory,
             tripped,
             task,
         }
@@ -89,7 +106,7 @@ async fn header(stream: &mut (impl AsyncReadExt + Unpin)) -> std::io::Result<Vec
 }
 
 async fn forward(
-    mut client: TcpStream,
+    mut client: UnixStream,
     socket: &str,
     tripped: Arc<AtomicBool>,
 ) -> std::io::Result<()> {
@@ -156,18 +173,20 @@ async fn unset_namespace_preserves_legacy_sandbox_recovery() {
 
 async fn qualify_recovery(namespace: Option<DockerResourceNamespace>) {
     let client = bollard::Docker::connect_with_local_defaults().unwrap();
-    client
-        .create_image(
-            Some(bollard::image::CreateImageOptions {
-                from_image: IMAGE,
-                ..Default::default()
-            }),
-            None,
-            None,
-        )
-        .try_collect::<Vec<_>>()
-        .await
-        .unwrap();
+    if client.inspect_image(IMAGE).await.is_err() {
+        client
+            .create_image(
+                Some(bollard::image::CreateImageOptions {
+                    from_image: IMAGE,
+                    ..Default::default()
+                }),
+                None,
+                None,
+            )
+            .try_collect::<Vec<_>>()
+            .await
+            .unwrap();
+    }
     let legacy = namespace.is_none();
     let config = DockerRuntimeConfig {
         resource_namespace: namespace,
@@ -183,9 +202,24 @@ async fn qualify_recovery(namespace: Option<DockerResourceNamespace>) {
         ports: vec![8000], transport: TransportKind::Http, image_pull_secret: None,
     };
     let proxy = BlackoutProxy::start().await;
-    let connection =
-        bollard::Docker::connect_with_http(&proxy.address, 5, bollard::API_DEFAULT_VERSION)
-            .unwrap();
+    assert_eq!(
+        std::fs::metadata(&proxy.directory)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o077,
+        0
+    );
+    assert_eq!(
+        std::fs::metadata(&proxy.path).unwrap().permissions().mode() & 0o077,
+        0
+    );
+    let connection = bollard::Docker::connect_with_unix(
+        proxy.path.to_str().unwrap(),
+        5,
+        bollard::API_DEFAULT_VERSION,
+    )
+    .unwrap();
     let interrupted = DockerSandboxProvider::new(connection, config.clone(), None);
     let recovered = DockerSandboxProvider::new(client.clone(), config, None);
     let outcome = AssertUnwindSafe(async {
@@ -251,20 +285,7 @@ async fn qualify_recovery(namespace: Option<DockerResourceNamespace>) {
         else {
             panic!("expected HTTP service");
         };
-        let mut stream = TcpStream::connect(url.strip_prefix("http://").unwrap())
-            .await
-            .unwrap();
-        stream
-            .write_all(b"GET /answer HTTP/1.0\r\nHost: localhost\r\n\r\n")
-            .await
-            .unwrap();
-        let mut reply = String::new();
-        tokio::time::timeout(Duration::from_secs(10), stream.read_to_string(&mut reply))
-            .await
-            .unwrap()
-            .unwrap();
-        assert!(reply.starts_with("HTTP/1.0 200") || reply.starts_with("HTTP/1.1 200"));
-        assert_eq!(reply.split_once("\r\n\r\n").unwrap().1.trim(), "399");
+        assert_eq!(http::artifact(&url, "/answer").await, "399");
     })
     .catch_unwind()
     .await;

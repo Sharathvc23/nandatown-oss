@@ -2,8 +2,6 @@
 #![cfg(feature = "docker")]
 
 use std::collections::{HashMap, HashSet};
-use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::panic::AssertUnwindSafe;
 
 use futures_util::{FutureExt, TryStreamExt};
@@ -13,6 +11,9 @@ use nasiko_runtime::{
     WorkspaceRef,
 };
 use uuid::Uuid;
+
+#[path = "support/http.rs"]
+mod http;
 
 const BUSYBOX: &str = "docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662";
 const REDIS: &str = "docker.io/library/redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe";
@@ -52,20 +53,11 @@ fn spec(key: SandboxKey, owner: Uuid, factors: &str) -> SandboxSpec {
     }
 }
 
-fn artifact(transport: SandboxTransport) -> String {
+async fn artifact(transport: SandboxTransport) -> String {
     let SandboxTransport::Http { url } = transport else {
         panic!("expected HTTP transport")
     };
-    let address = url.strip_prefix("http://").unwrap();
-    let mut stream = TcpStream::connect(address).unwrap();
-    stream
-        .set_read_timeout(Some(std::time::Duration::from_secs(10)))
-        .unwrap();
-    write!(stream, "GET /result HTTP/1.0\r\nHost: localhost\r\n\r\n").unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    assert!(response.starts_with("HTTP/1.0 200") || response.starts_with("HTTP/1.1 200"));
-    response.split_once("\r\n\r\n").unwrap().1.trim().to_owned()
+    http::artifact(&url, "/result").await
 }
 
 #[tokio::test]
@@ -106,8 +98,8 @@ async fn namespaces_survive_reconnect_and_refuse_foreign_handles() {
                 }
             }
         }
-        assert_eq!(artifact(a.attach(&handle_a).await.unwrap()), "399");
-        assert_eq!(artifact(b.attach(&handle_b).await.unwrap()), "77");
+        assert_eq!(artifact(a.attach(&handle_a).await.unwrap()).await, "399");
+        assert_eq!(artifact(b.attach(&handle_b).await.unwrap()).await, "77");
         assert_eq!(a.list().await.unwrap().len(), 1);
         assert_eq!(b.list().await.unwrap().len(), 1);
         assert!(matches!(
@@ -132,14 +124,17 @@ async fn namespaces_survive_reconnect_and_refuse_foreign_handles() {
             SandboxState::Suspended
         );
         let resumed = reconnected.acquire(&spec_a).await.unwrap();
-        assert_eq!(artifact(reconnected.attach(&resumed).await.unwrap()), "399");
+        assert_eq!(
+            artifact(reconnected.attach(&resumed).await.unwrap()).await,
+            "399"
+        );
         reconnected.release(&resumed).await.unwrap();
         let recreated = reconnected.acquire(&spec_a).await.unwrap();
         assert_eq!(
-            artifact(reconnected.attach(&recreated).await.unwrap()),
+            artifact(reconnected.attach(&recreated).await.unwrap()).await,
             "399"
         );
-        assert_eq!(artifact(b.attach(&handle_b).await.unwrap()), "77");
+        assert_eq!(artifact(b.attach(&handle_b).await.unwrap()).await, "77");
     })
     .catch_unwind()
     .await;
