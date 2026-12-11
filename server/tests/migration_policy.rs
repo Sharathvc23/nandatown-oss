@@ -99,3 +99,85 @@ async fn altered_and_dirty_history_remain_refused(pool: PgPool) {
         7
     );
 }
+
+fn application_migrations(through: i64) -> Migrator {
+    let mut migrator = sqlx::migrate!("../migrations");
+    migrator.migrations = migrator
+        .iter()
+        .filter(|m| m.version <= through)
+        .cloned()
+        .collect::<Vec<_>>()
+        .into();
+    migrator
+}
+
+#[sqlx::test(migrations = false)]
+async fn application_129_to_130_retains_identities_and_turn_fences(pool: PgPool) {
+    run(&pool, application_migrations(129), Strict)
+        .await
+        .unwrap();
+    let user = uuid::Uuid::new_v4();
+    let agent = uuid::Uuid::new_v4();
+    sqlx::query("INSERT INTO users (id,username,email) VALUES ($1,'migration-fixture','migration@example.invalid')")
+        .bind(user).execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO agents (id,name,owner_id) VALUES ($1,'migration-fixture',$2)")
+        .bind(agent)
+        .bind(user)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (id, ask) in [("session-ask", true), ("session-default", false)] {
+        sqlx::query("INSERT INTO chat_sessions (session_id,user_id,agent_id,title,ask_posture,turn_fence) VALUES ($1,$2,$3,'migration fixture',$4,17)")
+            .bind(id).bind(user).bind(agent).bind(ask).execute(&pool).await.unwrap();
+    }
+    run(&pool, application_migrations(130), Strict)
+        .await
+        .unwrap();
+    // Repeating the same release must not rewrite a migration or reset a fence.
+    run(&pool, application_migrations(130), Strict)
+        .await
+        .unwrap();
+    let rows = sqlx::query_as::<_, (String, uuid::Uuid, uuid::Uuid, i64, Option<String>, String)>(
+        "SELECT session_id,user_id,agent_id,turn_fence,sandbox_posture,runtime_state FROM chat_sessions ORDER BY session_id")
+        .fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        rows,
+        vec![
+            (
+                "session-ask".into(),
+                user,
+                agent,
+                17,
+                Some("ask".into()),
+                "parked".into()
+            ),
+            (
+                "session-default".into(),
+                user,
+                agent,
+                17,
+                None,
+                "parked".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, uuid::Uuid>("SELECT owner_id FROM agents WHERE id=$1")
+            .bind(agent)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        user
+    );
+    assert!(matches!(
+        run(&pool, application_migrations(129), Strict).await,
+        Err(MigrateError::VersionMissing(130))
+    ));
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT sum(turn_fence)::bigint FROM chat_sessions")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        34
+    );
+}
