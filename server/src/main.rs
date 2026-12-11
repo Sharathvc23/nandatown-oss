@@ -90,10 +90,6 @@ async fn main() {
     let db =
         connect_to_postgres_with_retry(&config.database_url, config.database_max_connections).await;
 
-    // Reject incompatible schemas before constructing workload providers.
-    nasiko_server::state::AppState::run_migrations_with_policy(&db, config.database_migration_policy)
-        .await;
-
     let jwt_secret = nasiko_utils::required_env("JWT_SECRET")
         .unwrap_or_else(|e| nasiko_config::exit_invalid_config(e));
     let auth: Arc<dyn nasiko_auth::AuthService> =
@@ -113,6 +109,10 @@ async fn main() {
             config.storage_provider
         );
     }
+    // Reject incompatible schemas before constructing workload providers.
+    nasiko_server::state::AppState::run_migrations_with_policy(&db, config.database_migration_policy)
+        .await;
+
     let oci_storage: Arc<dyn nasiko_runtime::BlobStore> =
         Arc::new(nasiko_oci::storage::S3Storage::from_env(config.oci_storage_bucket.clone()).await);
 
