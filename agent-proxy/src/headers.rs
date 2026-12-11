@@ -20,6 +20,12 @@ pub const CALLER_SAFE_HEADERS: &[&str] = &[
     "accept-encoding",
     "accept-language",
     "a2a-version",
+    // MCP 2026-07-28 mirrors routing/version metadata in these headers. They
+    // are untrusted protocol hints, not caller identity or credentials. The
+    // destination MCP server validates agreement with the request body.
+    "mcp-protocol-version",
+    "mcp-method",
+    "mcp-name",
 ];
 
 pub const HEADER_TRACEPARENT: &str = "traceparent";
@@ -68,5 +74,28 @@ mod tests {
         }
         assert!(!is_agent_forwarded_header("authorization"));
         assert!(!is_agent_forwarded_header("cookie"));
+    }
+
+    #[test]
+    fn mcp_routing_preserves_the_credential_boundary() {
+        for name in ["mcp-protocol-version", "mcp-method", "mcp-name"] {
+            assert!(CALLER_SAFE_HEADERS.contains(&name));
+            assert!(is_agent_forwarded_header(name));
+        }
+        for name in [
+            "authorization",
+            "proxy-authorization",
+            "cookie",
+            "set-cookie",
+            "mcp-session-id",
+            "x-user-id",
+            "x-username",
+            "x-is-superuser",
+        ] {
+            assert!(
+                !CALLER_SAFE_HEADERS.contains(&name),
+                "caller header {name} leaked"
+            );
+        }
     }
 }
