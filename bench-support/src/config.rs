@@ -229,6 +229,7 @@ pub fn build_bench_config(database_url: String, mock_llm_base_url: &str) -> Conf
         github_callback_url: None,
         github_central_callback_url: None,
         docker_agent_network: None,
+        docker_resource_namespace: None,
         oci_registry_host: None,
         git_clone_allowed_hosts: vec![],
         registry_import_allowed_hosts: vec![],
