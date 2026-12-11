@@ -15,6 +15,9 @@ Validation:
 ```sh
 cargo test --locked -p nasiko-runtime --lib --tests
 cargo test --locked -p nasiko-runtime --test docker_namespace -- --ignored
+cargo test --locked -p nasiko-runtime --test docker_recovery -- --ignored
 ```
 
 The three live tests use two scopes with identical logical agent, owner and session IDs. They execute arithmetic in real containers, read separate artifacts over HTTP and the workspace API, reconstruct providers, park/resume/recreate workloads, attempt foreign-handle mutations and run cleanup against a foreign batch job carrying the same label. Required Docker qualification must be run explicitly; default ignored tests are not deployment evidence.
+
+The two recovery tests forward real Docker requests through a loopback proxy to the local Unix socket, with a namespace configured and unset. After Docker confirms container creation, the proxy discards that response and cuts further connectivity, including rollback. A fresh provider must discover exactly one container for the logical key, preserve its Docker ID, start it and execute arithmetic over HTTP. This proves provider reconciliation after an unknown create outcome; it does not prove server database recovery, host replacement or Railway execution support.
