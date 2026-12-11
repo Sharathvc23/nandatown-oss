@@ -499,6 +499,43 @@ async fn an_agent_call_tells_the_time_after_the_policy() {
 
 #[tokio::test]
 #[serial]
+async fn a_structured_call_to_an_external_peer_keeps_its_json_text_intact() {
+    let f = fixture().await;
+    f.server
+        .state
+        .prompt_context
+        .install(std::sync::Arc::new(OrgPolicy));
+    let (url, seen) = recording_stub(false).await;
+    let peer = seed_agent(&f.server, f.owner, "structured-external-peer", &url).await;
+    sqlx::query("UPDATE agents SET workload_kind = 'external' WHERE id = $1")
+        .bind(peer)
+        .execute(&f.server.db)
+        .await
+        .unwrap();
+    let worklist = json!({"kind": "item_ranking_request", "items": [{"id": "item-a"}]});
+    let mut body = message_body();
+    body["params"]["message"]["parts"] = json!([{"text": worklist.to_string()}]);
+
+    assert_eq!(
+        send_as_caller(&f, &format!("/api/agents/{peer}"), &body).await,
+        200
+    );
+
+    let received = seen.lock().unwrap().clone();
+    assert_eq!(received.len(), 1);
+    let parts = received[0]["params"]["message"]["parts"]
+        .as_array()
+        .unwrap();
+    assert_eq!(parts.len(), 1, "extra text would invalidate the JSON body");
+    assert_eq!(
+        serde_json::from_str::<Value>(parts[0]["text"].as_str().unwrap()).unwrap(),
+        worklist
+    );
+    f.server.cleanup().await;
+}
+
+#[tokio::test]
+#[serial]
 async fn a_forwarded_message_that_already_tells_the_time_is_not_told_twice() {
     let f = fixture().await;
     let (url, seen) = recording_stub(false).await;

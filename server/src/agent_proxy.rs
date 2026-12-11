@@ -234,8 +234,9 @@ pub async fn agent_proxy(
     // An agent calling a peer is a leg of the *caller's* flow, not a chat of the user's: it
     // opens no session, persists no transcript and does not own (or complete) the flow.
     let agent_call = calling_agent.is_some();
+    let external_agent = agent.workload_kind == crate::agent_resolver::EXTERNAL_KIND;
     let prepared = if agent_call {
-        prepare_agent_call(&state, body_bytes).await
+        prepare_agent_call(&state, body_bytes, external_agent).await
     } else {
         ensure_chat_session(
             &state,
@@ -245,6 +246,7 @@ pub async fn agent_proxy(
             body_bytes,
             agent.is_internal,
             !agent.keeps_session_memory,
+            external_agent,
         )
         .await?
     };
@@ -1378,10 +1380,14 @@ fn append_org_context(
 }
 
 /// The body of an agent→agent message send, with organization policy and the current time
-/// appended exactly as on a user's chat: both concern every agent invocation, whoever made it.
-/// Everything else about the caller's chat (session, history, contextId, transcript) is left
-/// alone.
-async fn prepare_agent_call(state: &AppState, body_bytes: axum::body::Bytes) -> PreparedRequest {
+/// appended as on a user's chat. A single structured JSON text part sent to an external worker
+/// remains opaque so the worker can parse it. Everything else about the caller's chat (session,
+/// history, contextId, transcript) is left alone.
+async fn prepare_agent_call(
+    state: &AppState,
+    body_bytes: axum::body::Bytes,
+    external_agent: bool,
+) -> PreparedRequest {
     let Ok(mut rpc) = serde_json::from_slice::<serde_json::Value>(&body_bytes) else {
         return PreparedRequest::passthrough(body_bytes);
     };
@@ -1391,6 +1397,13 @@ async fn prepare_agent_call(state: &AppState, body_bytes: axum::body::Bytes) -> 
         .unwrap_or("")
         .to_string();
     if !MESSAGE_SEND_METHODS.contains(&method.as_str()) {
+        return PreparedRequest::passthrough(body_bytes);
+    }
+    if external_agent
+        && rpc
+            .pointer("/params/message")
+            .is_some_and(is_structured_json_text)
+    {
         return PreparedRequest::passthrough(body_bytes);
     }
     let Some(message) = rpc.pointer_mut("/params/message") else {
@@ -1419,6 +1432,24 @@ async fn prepare_agent_call(state: &AppState, body_bytes: axum::body::Bytes) -> 
     }
 }
 
+/// External A2A workers may use a text part as a JSON request body. Adding another text part
+/// changes that body when an SDK joins the parts, so treat one JSON object or array as opaque.
+fn is_structured_json_text(message: &serde_json::Value) -> bool {
+    let Some(parts) = message.get("parts").and_then(serde_json::Value::as_array) else {
+        return false;
+    };
+    if parts.len() != 1 {
+        return false;
+    }
+    parts[0]
+        .get("text")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|text| {
+            serde_json::from_str::<serde_json::Value>(text)
+                .is_ok_and(|value| value.is_object() || value.is_array())
+        })
+}
+
 async fn ensure_chat_session(
     state: &AppState,
     claims: &Claims,
@@ -1427,6 +1458,7 @@ async fn ensure_chat_session(
     body_bytes: axum::body::Bytes,
     internal_agent: bool,
     stitch_history: bool,
+    external_agent: bool,
 ) -> Result<PreparedRequest, StatusCode> {
     // Not JSON, or not a message send → pass through; the agent is the
     // authority on whether the payload is valid A2A.
@@ -1463,6 +1495,7 @@ async fn ensure_chat_session(
     let Some(message) = rpc.pointer_mut("/params/message") else {
         return Ok(PreparedRequest::passthrough(body_bytes));
     };
+    let structured_external = external_agent && is_structured_json_text(message);
 
     let existing_ctx = message
         .get("contextId")
@@ -1589,10 +1622,16 @@ async fn ensure_chat_session(
     // (`hitl/mod.rs::deliver` and the MAF executor's `continue_paused_step`) already behave this
     // way; without this the proxy was the odd one out, so the same deployment policed a resume or
     // not depending on which route delivered it.
-    let org_context = org_context_for(state, message).await;
+    // JSON work sent to an external A2A worker is a machine payload. The worker may join all
+    // text parts before parsing it, so history, policy and time text would invalidate its input.
+    let org_context = if structured_external {
+        None
+    } else {
+        org_context_for(state, message).await
+    };
 
     let mut context_report = None;
-    if stitch_history && !user_text.is_empty() && same_agent_session {
+    if stitch_history && !structured_external && !user_text.is_empty() && same_agent_session {
         // This agent receives the history, so its switch decides IP-4; unreadable reads as off.
         // Via the shared helper rather than an inline query: that one also excludes soft-deleted
         // agents, which an inline `WHERE id = $1` does not.
@@ -1643,9 +1682,11 @@ async fn ensure_chat_session(
         persist_info.org_policy_chars = chars;
     }
     // The current time, its own part after the policy, for the same reason. Skipped on a task
-    // continuation like the policy is. A harness or coding turn reads only `user_text`, never
-    // these parts.
-    if crate::current_time::append_current_time(message, state.agent_clock(), tagging) {
+    // continuation like the policy is, and on structured external input. A harness or coding
+    // turn reads only `user_text`, never these parts.
+    if !structured_external
+        && crate::current_time::append_current_time(message, state.agent_clock(), tagging)
+    {
         rewrite_needed = true;
     }
 
