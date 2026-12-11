@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::panic::AssertUnwindSafe;
 
-use futures_util::FutureExt;
+use futures_util::{FutureExt, TryStreamExt};
 use nasiko_runtime::{
     ContainerId, DockerResourceNamespace, DockerRuntimeConfig, DockerSandboxProvider, RuntimeError,
     SandboxKey, SandboxProvider, SandboxSpec, SandboxState, SandboxTransport, TransportKind,
@@ -271,7 +271,6 @@ async fn resident_discovery_mutations_memory_and_stats_stay_in_scope() {
             container_id: id.clone(),
         };
         for (runtime, expected) in [(&a, "399\n"), (&b, "77\n")] {
-            use futures_util::TryStreamExt;
             let file = runtime
                 .read_workspace_file(&workspace, "result")
                 .await
@@ -351,6 +350,20 @@ async fn batch_cleanup_cannot_remove_a_foreign_job_with_the_same_label() {
     };
     use std::time::Duration;
     let client = bollard::Docker::connect_with_local_defaults().unwrap();
+    // BatchRunner consumes already prepared images. A clean runner must not
+    // depend on a concurrent sandbox test pulling this image first.
+    client
+        .create_image(
+            Some(bollard::image::CreateImageOptions {
+                from_image: BUSYBOX,
+                ..Default::default()
+            }),
+            None,
+            None,
+        )
+        .try_collect::<Vec<_>>()
+        .await
+        .expect("prepare the pinned batch image on a clean Docker host");
     let run = Uuid::new_v4().simple().to_string();
     let label = format!("namespace-cleanup-{run}");
     let a = DockerBatchRunner::new(
@@ -403,8 +416,14 @@ async fn batch_cleanup_cannot_remove_a_foreign_job_with_the_same_label() {
         if !running.is_empty() {
             break;
         }
+        if pending.is_finished() {
+            panic!(
+                "foreign batch ended before observation: {:?}",
+                pending.await.unwrap()
+            );
+        }
         assert!(
-            tokio::time::Instant::now() < deadline && !pending.is_finished(),
+            tokio::time::Instant::now() < deadline,
             "foreign batch job never became live"
         );
         tokio::time::sleep(Duration::from_millis(50)).await;
