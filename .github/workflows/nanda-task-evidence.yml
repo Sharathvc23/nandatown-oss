@@ -1,0 +1,86 @@
+name: Nanda task evidence
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - nanda/**
+      - vendor/sm-signing/**
+      - server/**
+      - auth/**
+      - config/**
+      - mcp-gateway/**
+      - secrets/**
+      - runtime/**
+      - redis/**
+      - migrations/**
+      - scripts/nanda/**
+      - .github/workflows/nanda-task-evidence.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nanda-task-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      TEST_PG_URL: postgres://nasiko:nasiko@localhost:5432/nasiko_dev
+      TEST_REDIS_URL: redis://localhost:6379
+      TEST_S3_ENDPOINT: http://localhost:9000
+      AWS_EC2_METADATA_DISABLED: 'true'
+    services:
+      postgres:
+        image: pgvector/pgvector@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+        env:
+          POSTGRES_USER: nasiko
+          POSTGRES_PASSWORD: nasiko
+          POSTGRES_DB: nasiko_dev
+        ports: ['5432:5432']
+        options: >-
+          --shm-size=256m
+          --health-cmd "pg_isready -U nasiko -d nasiko_dev"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      s3:
+        image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+        env:
+          RUSTFS_ACCESS_KEY: nasiko
+          RUSTFS_SECRET_KEY: nasiko123
+        ports: ['9000:9000']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: nanda-task-evidence
+      - name: Install protoc
+        run: sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler
+      - name: Wait for isolated S3 fixture
+        shell: bash
+        run: |
+          for attempt in $(seq 1 45); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:9000/ || true)
+            if [[ "$code" == 200 || "$code" == 400 || "$code" == 403 ]]; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Native profile and independent offline verification
+        run: cargo test --locked -p nanda-task-evidence -p nanda-evidence-signing
+      - name: Native HTTP, authorization, storage and concurrency
+        run: cargo test --locked -p nasiko-server --test nanda_task_evidence --test agent_state -- --test-threads=1

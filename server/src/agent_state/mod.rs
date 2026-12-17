@@ -50,6 +50,9 @@
 //!   never holds them in the clear, and a ciphertext moved to another row does not open there.
 
 mod auth;
+// NANDA-owned integration reuses these private native auth/storage primitives.
+#[path = "../nanda/state_bridge.rs"]
+pub(crate) mod nanda_bridge;
 mod cursor;
 mod error;
 #[cfg(test)]

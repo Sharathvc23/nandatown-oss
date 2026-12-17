@@ -25,6 +25,10 @@ use uuid::Uuid;
 use super::cursor::{KeyCursor, TaskCursor};
 use super::precondition::Precondition;
 
+// NANDA-owned parent-task guard; retain alongside the native store on sync.
+#[path = "../nanda/state_repository.rs"]
+pub(super) mod nanda;
+
 /// Advisory-lock class for entry write locks. Postgres advisory locks are one shared integer key
 /// space with no namespacing of its own, so every user of it picks a class of its own.
 const ENTRY_LOCK_CLASS: i32 = 0x0A9E_517A;

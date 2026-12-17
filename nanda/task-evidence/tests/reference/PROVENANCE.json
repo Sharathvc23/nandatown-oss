@@ -1,0 +1,19 @@
+{
+  "repository": "Sharathvc23/sm-arp",
+  "revision": "b8fcc0e8def2aaf81e1c29286681a081e3b0b9d7",
+  "license": "MIT",
+  "town_source_revision": "fb9603c39e634c8d5981470d6024c197264aa593",
+  "python_adapter_revision": "2497f32b3f58a36cf5d542120d4cb79822ee773f",
+  "generator_sha256": "4ad7c8e4ab69435132cca21f60508ea8c7682309a799a6037e7a3319c147b8a1",
+  "reference_sha256": "ebd91e39dd1bcd8560e48fef05b35491b5ed5ae5908ed88fbf9155b249678553",
+  "generation": "External Python 3.11 recorder uses the unchanged draft ExchangeFixture.exchange/assess and pinned ARP. UUID(int=counter, version=4) IDs; intentionally public requester/provider test seeds are byte 1/byte 2 repeated 32 times. No Python runtime/CI or private key bytes in OSS.",
+  "source_files_sha256": {
+    "sm_arp/task_acceptance.py": "437ad2c584b456b28f2a8579ed0057dca8a94469acd1727d8da3a3aa43dc3ef5",
+    "sm_arp/receipts.py": "105bed36ef2c6e80d0d748b38f4a066ab090bf7c1792acb4b7528e48d61f2fa3",
+    "sm_arp/bounded_json.py": "271bac30abfeba46f791cbbbbf2113a66601e7f1fef77cfa40b99041a07da4fb",
+    "sm_arp/vrp.py": "28675c2e34c4ce1491f96cec719bef4fd2262f2130ee9c462b4dde46b1f63f6b",
+    "sm_arp/schemas/task-acceptance-0.1.json": "54d82f8703bca538adba0234489290839806e1548a873099d535c53480e9fdc8",
+    "LICENSE": "9a8e1b1076e8a31e82be4d43b911e14ecb6f7e8d4d4453ece50a917efaee7c17"
+  },
+  "case_count": 41
+}

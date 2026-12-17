@@ -17,6 +17,11 @@ fixture() {
   mkdir -p "$dir/nanda"
   cp "$repo/Cargo.toml" "$dir/Cargo.toml"
   cp -R "$repo/nanda/." "$dir/nanda/"
+  mkdir -p "$dir/server/src/agent_state"
+  cp "$repo/server/Cargo.toml" "$dir/server/Cargo.toml"
+  cp "$repo/server/src/lib.rs" "$dir/server/src/lib.rs"
+  cp "$repo/server/src/agent_state/mod.rs" "$dir/server/src/agent_state/mod.rs"
+  cp "$repo/server/src/agent_state/repo.rs" "$dir/server/src/agent_state/repo.rs"
   printf '%s\n' "$dir"
 }
 
@@ -169,6 +174,26 @@ else
   printf 'FAIL  merge simulation: upstream edits at the head or tail conflict with the hooks\n'
   failures=$((failures + 1))
 fi
+
+dir="$(fixture native-mount-dropped)"
+drop_line "$dir/server/src/lib.rs" '.merge(nanda::mount(&state))'
+expect_fail "native server mount dropped" "$dir" 'NANDA server mount'
+
+dir="$(fixture native-module-dropped)"
+drop_line "$dir/server/src/lib.rs" 'pub mod nanda;'
+expect_fail "native server module dropped" "$dir" 'NANDA server module'
+
+dir="$(fixture native-auth-bridge-dropped)"
+drop_line "$dir/server/src/agent_state/mod.rs" 'state_bridge.rs'
+expect_fail "native authentication bridge dropped" "$dir" 'native auth bridge'
+
+dir="$(fixture native-storage-bridge-dropped)"
+drop_line "$dir/server/src/agent_state/repo.rs" 'state_repository.rs'
+expect_fail "native storage bridge dropped" "$dir" 'native storage bridge'
+
+dir="$(fixture native-production-dependency-dropped)"
+drop_line "$dir/server/Cargo.toml" 'nanda-task-evidence ='
+expect_fail "native production dependency dropped" "$dir" 'nanda-task-evidence is missing'
 
 if [ "$failures" -ne 0 ]; then
   printf '\n%d check-hooks self-test(s) failed\n' "$failures"

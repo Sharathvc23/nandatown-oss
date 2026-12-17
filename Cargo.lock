@@ -5941,6 +5941,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanda-task-evidence"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "hex",
+ "nanda-evidence-signing",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sm-signing",
+ "uuid",
+]
+
+[[package]]
 name = "nasiko"
 version = "0.3.0"
 dependencies = [
@@ -6500,6 +6515,9 @@ dependencies = [
 name = "nasiko-server"
 version = "0.1.0"
 dependencies = [
+ "sm-signing",
+ "nanda-evidence-signing",
+ "nanda-task-evidence",
  "aes-gcm",
  "agent-client-protocol",
  "anyhow",

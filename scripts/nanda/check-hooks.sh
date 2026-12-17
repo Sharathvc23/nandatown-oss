@@ -118,9 +118,43 @@ if [ ! -f "$manifest" ]; then
   exit 1
 fi
 
+require_hook() {
+  local file="$1" pattern="$2" description="$3"
+  if [ ! -f "$root/$file" ] || ! grep -qE "$pattern" "$root/$file"; then
+    problem "$file: $description is missing"
+  fi
+}
+
+check_native_evidence_hooks() {
+  require_hook 'server/src/lib.rs' '^pub mod nanda;' 'NANDA server module'
+  require_hook 'server/src/lib.rs' '^[[:space:]]*\.merge\(nanda::mount\(&state\)\)' 'NANDA server mount'
+  require_hook 'server/src/agent_state/mod.rs' '^#\[path = "\.\./nanda/state_bridge\.rs"\]' 'native auth bridge'
+  require_hook 'server/src/agent_state/mod.rs' '^pub\(crate\) mod nanda_bridge;' 'native auth bridge module'
+  require_hook 'server/src/agent_state/repo.rs' '^#\[path = "\.\./nanda/state_repository\.rs"\]' 'native storage bridge'
+  require_hook 'server/src/agent_state/repo.rs' '^pub\(super\) mod nanda;' 'native storage bridge module'
+  require_hook 'nanda/task-evidence/Cargo.toml' '^name = "nanda-task-evidence"' 'native task evidence package'
+  if [ -f "$root/server/Cargo.toml" ]; then
+    local block key
+    block="$(awk -v marker="$marker" '
+      /^\[/ { in_deps = ($0 == "[dependencies]"); in_block = 0; next }
+      in_deps && index($0, marker) == 1 { in_block = 1 }
+      in_block && /^[[:space:]]*$/ { in_block = 0 }
+      in_block { print }
+    ' "$root/server/Cargo.toml")"
+    for key in nanda-task-evidence nanda-evidence-signing; do
+      if ! grep -qE "^$key[[:space:]]*=" <<< "$block"; then
+        problem "server/Cargo.toml: $key is missing from the Nandatown production dependency block"
+      fi
+    done
+  else
+    problem 'server/Cargo.toml: native evidence dependencies are missing'
+  fi
+}
+
 check_workspace_hooks
 check_shared_dependencies
 check_crates
+check_native_evidence_hooks
 
 if [ "$problems" -ne 0 ]; then
   printf 'nanda hook check: %d problem(s); see docs/NANDA_PORT.md, "Hooks in synced files"\n' "$problems" >&2

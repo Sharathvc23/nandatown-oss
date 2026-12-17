@@ -77,7 +77,10 @@ the only ones allowed in synced files, and each stays contiguous so a sync can't
 | --- | --- | --- |
 | `Cargo.toml` | `"nanda/*",` first in `[workspace] members` | 0 |
 | `Cargo.toml` | one `# ─── Nandatown ───` block first in `[workspace.dependencies]`, ending at its first blank line | 0 |
-| `server/src/lib.rs` | `mod nanda;` and `.merge(nanda::mount(&state))` | 2 |
+| `server/src/lib.rs` | `pub mod nanda;` and `.merge(nanda::mount(&state))` | Native task evidence |
+| `server/Cargo.toml` | first Nandatown production dependency block for the task-evidence/signing crates | Native task evidence |
+| `server/src/agent_state/mod.rs` | contiguous path-module hook to NANDA-owned `state_bridge.rs` | Native task evidence |
+| `server/src/agent_state/repo.rs` | contiguous path-module hook to NANDA-owned `state_repository.rs` | Native task evidence |
 | `ui/oss/app/src/edition.ts` | the `nandaLayer` entry in `layers` (agent tab and `lab` nav) | 2 |
 
 **Why the `Cargo.toml` hooks come first in their lists:**
@@ -91,6 +94,16 @@ the only ones allowed in synced files, and each stays contiguous so a sync can't
 After every upstream sync, `scripts/nanda/check-hooks.sh` (Phase 0) checks that each hook is
 still in place. Nothing else in `cli/`, `server/src/state.rs`, `server/src/openapi.rs`,
 `ui/shared/app-core/src/shell/nav.ts` or the generated OpenAPI schema is edited.
+
+The optional [native task-evidence integration](NANDA_TASK_EVIDENCE.md) proposes
+the extra server dependency/auth/storage hooks listed above. It compiles its
+NANDA-owned adapters inside the existing private state modules to reuse native
+authentication, encryption and version locks without exposing an authenticated
+caller constructor or duplicating the store. These additional hooks require
+review with that feature; its presence is not a claim that broader Phase 2 or the
+native key-store work is complete. The hook self-test also removes each new hook
+in turn and requires a failure. Receipt keys remain explicit operator trust
+inputs; native identities/canonical bytes remain unchanged.
 
 ## The twelve layers on this platform
 

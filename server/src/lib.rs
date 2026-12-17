@@ -5,6 +5,9 @@
 #![allow(clippy::result_large_err)]
 #![recursion_limit = "256"]
 
+// Nandatown-owned module; keep above the synced core module list.
+pub mod nanda;
+
 pub mod acl;
 pub mod admin;
 pub mod admission;
@@ -671,6 +674,7 @@ where
         ))
         .nest("/api", protected)
         .nest("/api", proxy_routes)
+        .merge(nanda::mount(&state))
         .with_state(state)
         .merge(oci_routes)
         .merge(llm_routes)
