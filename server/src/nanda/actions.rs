@@ -389,7 +389,7 @@ pub fn from_env(db: PgPool, flow_timeout_secs: i64) -> Option<Arc<NativeGate>> {
         db,
         settings,
         signer,
-        guards: vec![],
+        guards: vec![Arc::new(nanda_locp::native::LocpGuard)],
         flow_timeout_secs,
     }))
 }
@@ -420,6 +420,7 @@ pub fn router(state: &AppState, gate: Arc<NativeGate>) -> Router<AppState> {
         .route("/api/nanda/actions/prepare", post(prepare))
         .route("/api/nanda/actions/fence", post(adopt))
         .route("/api/nanda/actions/recovery", post(recovery))
+        .merge(super::locp::routes())
         .layer(Extension(gate))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn_with_state(

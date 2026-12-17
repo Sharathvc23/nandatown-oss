@@ -5935,6 +5935,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanda-locp"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "hex",
+ "nanda-action-gate",
+ "serde",
+ "serde_json",
+ "sm-signing",
+ "uuid",
+]
+
+[[package]]
 name = "nanda-records"
 version = "0.1.0"
 dependencies = [
@@ -6533,6 +6546,7 @@ name = "nasiko-server"
 version = "0.1.0"
 dependencies = [
  "nanda-action-gate",
+ "nanda-locp",
  "sm-signing",
  "nanda-evidence-signing",
  "nanda-task-evidence",

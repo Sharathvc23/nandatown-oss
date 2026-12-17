@@ -299,6 +299,9 @@ struct Fixture {
 }
 impl Fixture {
     async fn start(maximum: u64) -> Self {
+        Self::guarded(maximum, vec![]).await
+    }
+    async fn guarded(maximum: u64, guards: Vec<Arc<dyn nanda_action_gate::state::Guard>>) -> Self {
         let private = PrivateUrls::allow();
         let server =
             common::TestServer::start_with(|cfg| cfg.mcp_tool_search_mode = "none".into()).await;
@@ -359,7 +362,8 @@ impl Fixture {
                 signer,
                 3600,
             )
-            .unwrap(),
+            .unwrap()
+            .with_guards(guards),
         );
         let mut state = server.state.clone();
         state.mcp.action_gate = Some(gate.clone());
@@ -608,5 +612,149 @@ async fn native_budget_store_failure_revocation_and_cross_owner_refuse() {
     .await
     .unwrap();
     assert!(!response.status().is_success());
+    f.server.cleanup().await;
+}
+
+#[path = "../../nanda/locp/tests/support/mod.rs"]
+mod locp_fixture;
+
+impl Fixture {
+    async fn locp(&self, path: &str, body: Value) -> (StatusCode, Value) {
+        let response = common::as_superuser(
+            self.server
+                .client
+                .post(format!("{}/api/nanda/locp{path}", self.url)),
+            &self.owner.to_string(),
+            "admin",
+        )
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+        let status = response.status();
+        (status, response.json().await.unwrap())
+    }
+    async fn locp_challenge(&self, op: Uuid) -> nanda_locp::native::Challenge {
+        let (status, value) = self
+            .locp(
+                "/challenge",
+                json!({"expected_revision":self.held().await.revision,"operation_id":op}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{value}");
+        serde_json::from_value(value).unwrap()
+    }
+}
+
+#[tokio::test]
+#[serial]
+async fn native_locp_exact_facts_nonce_and_allowance_roll_back_with_failed_journal() {
+    use nanda_locp::native::{LocpGuard, Registry};
+    use std::collections::BTreeMap;
+    let mut f = Fixture::guarded(8, vec![Arc::new(LocpGuard)]).await;
+    f.terms.required_checks = vec!["locp".into()];
+    f.policy().await;
+    f.activate().await;
+    let (status,result)=f.locp("",json!({"expected_revision":f.held().await.revision,"config":locp_fixture::config(f.held().await.expires_at)})).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let op = f.prepare().await;
+    let c = f.locp_challenge(op).await;
+    let now = chrono::Utc::now().timestamp();
+    let (document, disclosures) = locp_fixture::submission(
+        &c,
+        now,
+        BTreeMap::from([("action.quantity".into(), json!(2))]),
+        Some(true),
+    );
+    let (status,result)=f.locp("/submission",json!({"expected_revision":f.held().await.revision,"challenge_id":c.id,"document":document,"disclosures":disclosures})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(result["code"], "locp_native_fact_mismatch");
+    assert!(f.call(op, 1).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    let (document, disclosures) = locp_fixture::submission(&c, now, BTreeMap::new(), Some(true));
+    let expected_reference = nanda_locp::sha(&document).unwrap();
+    let (status,result)=f.locp("/submission",json!({"expected_revision":f.held().await.revision,"challenge_id":c.id,"document":document,"disclosures":disclosures})).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let retained = f.held().await;
+    let before = serde_json::to_value(&retained).unwrap();
+    sqlx::raw_sql("CREATE FUNCTION fixture_fail_action_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected journal failure'; END $$; CREATE TRIGGER fixture_action_write_failure BEFORE UPDATE ON nanda_action_owners FOR EACH ROW EXECUTE FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    assert!(f.call(op, 2).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    let held = f.held().await;
+    assert_eq!(serde_json::to_value(&held).unwrap(), before);
+    assert!(
+        Registry::read(&held).unwrap().challenges[&c.id]
+            .consumed_at
+            .is_none()
+    );
+    sqlx::raw_sql("DROP TRIGGER fixture_action_write_failure ON nanda_action_owners; DROP FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    let (a, b) = tokio::join!(f.call(op, 3), f.call(op, 4));
+    assert!(a.get("error").is_none(), "{a}");
+    assert!(b.get("error").is_none(), "{b}");
+    let held = f.held().await;
+    assert_eq!(held.spent, 1);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(f.provider.effects().await, 1);
+    assert!(
+        Registry::read(&held).unwrap().challenges[&c.id]
+            .consumed_at
+            .is_some()
+    );
+    assert_eq!(
+        held.decisions.last().unwrap()["action"]["params"]["stellarminds.ai.evidence"]["digest"],
+        expected_reference
+    );
+    nanda_action_gate::evidence::verify_chain(
+        &held.decisions,
+        &sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[3; 32])
+            .unwrap()
+            .public_key_bytes(),
+        &f.owner.to_string(),
+        held.decisions.len(),
+        held.head.as_deref(),
+    )
+    .unwrap();
+    // A changed policy invalidates the outstanding challenge and retained
+    // submissions. Its original snapshot remains readable for history.
+    let next = f.prepare().await;
+    let old = f.locp_challenge(next).await;
+    let (doc, disclosures) = locp_fixture::submission(&old, now, BTreeMap::new(), Some(true));
+    let (status,result)=f.locp("/submission",json!({"expected_revision":f.held().await.revision,"challenge_id":old.id,"document":doc,"disclosures":disclosures})).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let mut changed = locp_fixture::config(f.held().await.expires_at);
+    changed.max_fact_age = 59;
+    let (status, result) = f
+        .locp(
+            "",
+            json!({"expected_revision":f.held().await.revision,"config":changed}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    assert!(f.call(next, 5).await.get("error").is_some());
+    assert_eq!(f.provider.effects().await, 1);
+    let replacement = f.locp_challenge(next).await;
+    assert_ne!(replacement.nonce, old.nonce);
+    let historical = common::as_superuser(
+        f.server
+            .client
+            .get(format!("{}/api/nanda/locp/challenge/{}", f.url, old.id)),
+        &f.owner.to_string(),
+        "admin",
+    )
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(historical.status(), StatusCode::OK);
+    let historical: Value = historical.json().await.unwrap();
+    assert_eq!(historical["snapshot"]["max_fact_age"], 60);
+    let (status, _) = f
+        .locp(
+            "/revoke",
+            json!({"expected_revision":f.held().await.revision}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(f.call(next, 6).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
     f.server.cleanup().await;
 }

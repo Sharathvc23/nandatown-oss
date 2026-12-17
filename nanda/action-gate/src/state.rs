@@ -421,10 +421,18 @@ impl Owner {
                 .ok_or("required_guard_unavailable")?;
             guard.claim(self, &p, &op, metadata, now)?;
         }
-        self.decision(signer,id,op.policy_id,"authorized",json!({"format":PROFILE,"occurrence_key":op.occurrence_key,
+        let mut params = json!({"format":PROFILE,"occurrence_key":op.occurrence_key,
             "request_digest":op.request_digest,"profile_digest":p.profile.profile_digest,"agent_id":call.agent,
             "connector_id":call.connector,"flow_id":p.terms.flow_id,"executor_epoch":op.executor_epoch,
-            "recovery_generation":op.recovery_generation,"policy_revision":p.revision}),now)?;
+            "recovery_generation":op.recovery_generation,"policy_revision":p.revision});
+        if let Some(reference) = self
+            .operations
+            .get(&id)
+            .and_then(|op| op.constraints.get("locp_evidence"))
+        {
+            params["stellarminds.ai.evidence"] = reference.clone();
+        }
+        self.decision(signer, id, op.policy_id, "authorized", params, now)?;
         self.spent += 1;
         self.policies
             .get_mut(&op.policy_id)

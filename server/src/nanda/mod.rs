@@ -1,6 +1,7 @@
 //! Optional NANDA features in the existing control-plane process.
 
 pub mod actions;
+pub mod locp;
 
 use axum::Router;
 use nanda_task_evidence::bindings::OperatorBindings;

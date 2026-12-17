@@ -1,0 +1,14 @@
+[package]
+name = "nanda-locp"
+description = "Selected LOCP replay and action-bound native policy enforcement"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+chrono.workspace = true
+hex.workspace = true
+nanda-action-gate.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sm-signing.workspace = true
+uuid.workspace = true

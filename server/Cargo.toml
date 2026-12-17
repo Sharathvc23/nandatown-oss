@@ -24,6 +24,7 @@ path = "src/bin/seed_fleet_demo.rs"
 [dependencies]
 # ─── Nandatown ─── native task evidence; retain during runtime syncs.
 nanda-action-gate = { workspace = true }
+nanda-locp = { workspace = true }
 sm-signing = { workspace = true }
 nanda-task-evidence = { workspace = true }
 nanda-evidence-signing = { workspace = true }

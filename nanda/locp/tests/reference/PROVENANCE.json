@@ -1,0 +1,25 @@
+{
+  "recorded_on": "2026-12-17",
+  "LOCP": "23b58b189d33e957d57d89bbb2e82c9870c50d7b",
+  "signing": "8faaf7abc25e83782055eeae40fc1bd12fccbb98",
+  "AAE": "12dfebf6cb68f442777b20d2bc36561c7fd52a49",
+  "command": "python3 generate_locp_reference.py (external recorder)",
+  "generator_sha256": "06df5363437adff57660b3eb9e16a4d6bcfff4dc010b0de586a950f6c9d82f4e",
+  "reference_sha256": "7e61f2e8389eceee0067d959c9f2401c6449962dbdebeb177669b5bdb96fc1a2",
+  "source_files_sha256": {
+    "sm_locp/verdict.py": "f1ca0d7cf0382642a8f442ed467d794c90358d552f3b8c6bf4e4a10d6ce36721",
+    "sm_locp/mrr_evaluator.py": "70a3593c5cc15eec323ce2921dd0d7a2ee838b8e4ab59fa3b4584424a612ee82",
+    "sm_locp/mrr_loader.py": "ae845c2a635faf8036fb8ff98934dbbef95d548542084d9e69fb951e1341c01d",
+    "sm_locp/trust.py": "c8a89dd372396f1fcd5c83242ded3d092812658bbe11fd907d9a07dca5327809",
+    "sm_locp/canonical.py": "95990ec903e8378df4e8ba1923a3d32e671ebdb6fa15116e5e6c25d13d6ffa81",
+    "LICENSE": "9a8e1b1076e8a31e82be4d43b911e14ecb6f7e8d4d4453ece50a917efaee7c17"
+  },
+  "aae_source_files_sha256": {
+    "sm_aae/envelope.py": "2db8da95625163678fe841ca3cc4d617117a6bd8b1fd11e892f5a5a51a5ba99e",
+    "sm_aae/evidence.py": "96f6daa78711b734ef7e6a51e52da7a383a18e05664b19613b641e42f9fcff50",
+    "LICENSE": "81e4982f9bd8d6903e61e987bfdf91ad19e8c4b8cb42c83d447b39d16ebf225c"
+  },
+  "fixture_keys": "Intentionally public deterministic Ed25519 test seeds 3/11/12/13; no operational keys.",
+  "license_packaging": "Notice retained; trailing blank lines normalized",
+  "limits": "Fixed scalar integer MRR subset; no regex/formulas/defeasible theories/delegated trust."
+}

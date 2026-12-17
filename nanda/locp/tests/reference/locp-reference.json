@@ -1,0 +1,1013 @@
+{
+  "format": "nanda.locp-reference/1",
+  "pins": {
+    "authority": "66be7e332c7a453332bd9d0a7f7db055f5c5ef1a06ada66d98b39fb6810c473a",
+    "observer": "0b513ad9b4924015ca0902ed079044d3ac5dbec2306f06948c10da8eb6e39f2d",
+    "reviewer": "91a28a0b74381593a4d9469579208926afc8ad82c8839b7644359b9eba9a4b3a"
+  },
+  "cases": [
+    {
+      "id": "compliant",
+      "policy": {
+        "$schema": "https://stellarminds.ai/schemas/mrr/v1",
+        "rule_id": "reservation-fixture",
+        "agency": "fixture",
+        "cfr_reference": "fixture-only",
+        "version": "1",
+        "title": "Bounded fixture reservation",
+        "description": "Local test policy, not a legal claim",
+        "status": "ACTIVE",
+        "effective_date": "2026-01-01",
+        "conditions": [
+          {
+            "field": "action.resource",
+            "operator": "==",
+            "value": "qualification-slot"
+          },
+          {
+            "field": "action.quantity",
+            "operator": "<=",
+            "value": 1
+          },
+          {
+            "field": "review.approved",
+            "operator": "==",
+            "value": true,
+            "discretionary": true
+          }
+        ]
+      },
+      "signed_policy": {
+        "authority": "authority",
+        "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+        "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+      },
+      "document": {
+        "type": "locp-verdict/1",
+        "subject": "fixture-subject",
+        "rule_id": "reservation-fixture",
+        "policy": {
+          "authority": "authority",
+          "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+          "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+        },
+        "as_of": "2026-12-17",
+        "inputs": {
+          "commitment": "sha256:8197a1d2d967afdbcd27a9a2098f1df467a694531002cc946fd39a6d6cfd6ba4",
+          "leaves": [
+            "sha256:13a592fa9af5eff91db5735beaa58100f66519d8815e8d1ebc857a1b40fc1878",
+            "sha256:315a1c75b54bad07f3a7a5984a89e7fcca0ccfe5d29a2ba68c37631b81dfd40d",
+            "sha256:97e843c775e1fd1f8f41a898952391a931de18a1a3284f4781a3f4da0ec7e2e4",
+            "sha256:9e3bc107a5ced8f4a2398c446c6d2e704e795f32076d4149384243c78f489497"
+          ],
+          "attesters": {
+            "action.digest": "observer",
+            "action.resource": "observer",
+            "action.quantity": "observer",
+            "review.approved": "reviewer"
+          }
+        },
+        "outcome": "COMPLIANT",
+        "trace": "sha256:a6fab3986ca71265dd1070655c7e8e8477a4416977ca56ca3180b9d76e8e1de6",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "disclosures": [
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.digest",
+            "value": "29d037bfe81a18c840ef1f913664109e91bbd800474a450da599b1b4438c3535",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "a11341e6554bc3da6141dec564e6aed401e61335975aa16dbe9d825c64385c53d6cb53f3049fb3929e91c109f22c7bc460b0bbd4780d3e605915e26e378b0708"
+          },
+          "salt": "ad70114ef5b7fcfc8d7ff840b0b7d571"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.resource",
+            "value": "qualification-slot",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "3fbd41e3306bacbf81eb15c8b1e835127ac883a2265c35ed62f408724304cd3aca497309794498676c76bc2e7fd940ce0ca785b950ec9f01e2c9c395801e7509"
+          },
+          "salt": "609cd1643ad474ad532eab013a718803"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.quantity",
+            "value": 1,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "ee4a1fdde154c511e6852cc0c2d472c25b094989be166daa3283635105431b05f045ef56a74bf574bab85cfd13249aef137bd5df9145687e93ba0cef74e51b06"
+          },
+          "salt": "e02d42ae00d7f6f798ab47b05a483002"
+        },
+        {
+          "attestation": {
+            "attester": "reviewer",
+            "subject": "fixture-subject",
+            "path": "review.approved",
+            "value": true,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "cfc2d6a6587661777cc1b8deabbfdf065712ec056e6558fdf159e275e7a10d1d64612bb4f4c2f915ffb203362ca56fe2170fd3abb10395f897b8684f67419d0c"
+          },
+          "salt": "bb71847be03180e51db153deca940364"
+        }
+      ],
+      "trace_rows": [
+        {
+          "field": "action.resource",
+          "operator": "==",
+          "required": true,
+          "threshold": "qualification-slot",
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "action.quantity",
+          "operator": "<=",
+          "required": true,
+          "threshold": 1,
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "review.approved",
+          "operator": "==",
+          "required": true,
+          "threshold": true,
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        }
+      ],
+      "document_digest": "sha256:751778db06e678634fa8be74fcb2d9b93e3740904d94a03792e33b4b277558b2",
+      "evidence_ref": {
+        "type": "locp-verdict/1",
+        "digest": "sha256:751778db06e678634fa8be74fcb2d9b93e3740904d94a03792e33b4b277558b2",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "original_verification": true,
+      "original_aae": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "stellarminds.ai.evidence": {
+              "type": "locp-verdict/1",
+              "digest": "sha256:751778db06e678634fa8be74fcb2d9b93e3740904d94a03792e33b4b277558b2",
+              "audience": "fixture-audience",
+              "nonce": "0123456789abcdef0123456789abcdef"
+            }
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "authorized",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "085c3de76b6be88020c280521443369c42dcaec476dafa1ca8486755d669ca22eda626256f6a99761180ff8edf20822e0ea7f5060d728b3e6ef1c0c74bb5b000"
+      }
+    },
+    {
+      "id": "needs-review",
+      "policy": {
+        "$schema": "https://stellarminds.ai/schemas/mrr/v1",
+        "rule_id": "reservation-fixture",
+        "agency": "fixture",
+        "cfr_reference": "fixture-only",
+        "version": "1",
+        "title": "Bounded fixture reservation",
+        "description": "Local test policy, not a legal claim",
+        "status": "ACTIVE",
+        "effective_date": "2026-01-01",
+        "conditions": [
+          {
+            "field": "action.resource",
+            "operator": "==",
+            "value": "qualification-slot"
+          },
+          {
+            "field": "action.quantity",
+            "operator": "<=",
+            "value": 1
+          },
+          {
+            "field": "review.approved",
+            "operator": "==",
+            "value": true,
+            "discretionary": true
+          }
+        ]
+      },
+      "signed_policy": {
+        "authority": "authority",
+        "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+        "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+      },
+      "document": {
+        "type": "locp-verdict/1",
+        "subject": "fixture-subject",
+        "rule_id": "reservation-fixture",
+        "policy": {
+          "authority": "authority",
+          "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+          "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+        },
+        "as_of": "2026-12-17",
+        "inputs": {
+          "commitment": "sha256:d5a8ad1e3b306b14f9f96a2501162e5d9df3f4b62f3d800d38ac2ea9987bdd7e",
+          "leaves": [
+            "sha256:19de57dd27cc1b4906b7355a0a20a1816a727c4893756c5383262e5321d2fac0",
+            "sha256:885edc0b55639165f0c7fd4ef3b9a68284e704f43294d33c8bbab97738b40a0d",
+            "sha256:98740a0c8483ad4469dd86d85e9b2cdea58c1e20217cea4b98ef894c3ea752ed"
+          ],
+          "attesters": {
+            "action.digest": "observer",
+            "action.resource": "observer",
+            "action.quantity": "observer"
+          }
+        },
+        "outcome": "NEEDS_REVIEW",
+        "trace": "sha256:76a21309d8ff9c71300751ac6ebc457b97d5533f5adac8efde65297b8ec2509b",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "disclosures": [
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.digest",
+            "value": "29d037bfe81a18c840ef1f913664109e91bbd800474a450da599b1b4438c3535",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "a11341e6554bc3da6141dec564e6aed401e61335975aa16dbe9d825c64385c53d6cb53f3049fb3929e91c109f22c7bc460b0bbd4780d3e605915e26e378b0708"
+          },
+          "salt": "c5092521fcb496d2bdabf2ee7c445db6"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.resource",
+            "value": "qualification-slot",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "3fbd41e3306bacbf81eb15c8b1e835127ac883a2265c35ed62f408724304cd3aca497309794498676c76bc2e7fd940ce0ca785b950ec9f01e2c9c395801e7509"
+          },
+          "salt": "e825945bb2ba7628e152bf27cbe390e7"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.quantity",
+            "value": 1,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "ee4a1fdde154c511e6852cc0c2d472c25b094989be166daa3283635105431b05f045ef56a74bf574bab85cfd13249aef137bd5df9145687e93ba0cef74e51b06"
+          },
+          "salt": "6695415c48e1d152500b04459dedccea"
+        }
+      ],
+      "trace_rows": [
+        {
+          "field": "action.resource",
+          "operator": "==",
+          "required": true,
+          "threshold": "qualification-slot",
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "action.quantity",
+          "operator": "<=",
+          "required": true,
+          "threshold": 1,
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "review.approved",
+          "operator": "==",
+          "required": true,
+          "threshold": null,
+          "passed": false,
+          "not_applicable": false,
+          "needs_review": true,
+          "error": false
+        }
+      ],
+      "document_digest": "sha256:b88be2a574ab1bed9fd273bac995b3ebd8f28d6390c50b5c4fb11d4463f98a94",
+      "evidence_ref": {
+        "type": "locp-verdict/1",
+        "digest": "sha256:b88be2a574ab1bed9fd273bac995b3ebd8f28d6390c50b5c4fb11d4463f98a94",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "original_verification": true,
+      "original_aae": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "stellarminds.ai.evidence": {
+              "type": "locp-verdict/1",
+              "digest": "sha256:b88be2a574ab1bed9fd273bac995b3ebd8f28d6390c50b5c4fb11d4463f98a94",
+              "audience": "fixture-audience",
+              "nonce": "0123456789abcdef0123456789abcdef"
+            }
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "denied",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "1af2a97a5942f44a2a4ee7dd639afe2ab971fd87b48326c600f548d23071f9edd60b94028748ff049875ffbb74598210892df9ea931c976d337778055df33f0f"
+      }
+    },
+    {
+      "id": "partial",
+      "policy": {
+        "$schema": "https://stellarminds.ai/schemas/mrr/v1",
+        "rule_id": "reservation-fixture",
+        "agency": "fixture",
+        "cfr_reference": "fixture-only",
+        "version": "1",
+        "title": "Bounded fixture reservation",
+        "description": "Local test policy, not a legal claim",
+        "status": "ACTIVE",
+        "effective_date": "2026-01-01",
+        "conditions": [
+          {
+            "field": "action.resource",
+            "operator": "==",
+            "value": "qualification-slot"
+          },
+          {
+            "field": "action.quantity",
+            "operator": "<=",
+            "value": 1
+          },
+          {
+            "field": "review.approved",
+            "operator": "==",
+            "value": true,
+            "discretionary": true
+          }
+        ]
+      },
+      "signed_policy": {
+        "authority": "authority",
+        "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+        "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+      },
+      "document": {
+        "type": "locp-verdict/1",
+        "subject": "fixture-subject",
+        "rule_id": "reservation-fixture",
+        "policy": {
+          "authority": "authority",
+          "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+          "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+        },
+        "as_of": "2026-12-17",
+        "inputs": {
+          "commitment": "sha256:9b0177da1ee3dbb765f387f5f6ce86d4164f67e0f1b39fe41d5d3363f871917a",
+          "leaves": [
+            "sha256:26324a9f0f1fb0b9c25fa52fe8507103bb47be76249ab4e4a983a2df51e03a89",
+            "sha256:4bc556c9f423e3bafc7394553a1802a05982915156e40afcccdfa1ca74967c1d",
+            "sha256:7a9eeb61e4007eba2d146e7b5bdea660690b7afb40ba3736bbc5da84e838b0dc",
+            "sha256:bec446f7d59fe8b97d3a107361ec86ba4161fc54e651cf447c23e7051617a2c3"
+          ],
+          "attesters": {
+            "action.digest": "observer",
+            "action.resource": "observer",
+            "action.quantity": "observer",
+            "review.approved": "reviewer"
+          }
+        },
+        "outcome": "PARTIAL",
+        "trace": "sha256:7280db67e75e7be50b42c66dfb35522364553734dc9a5e692d2ebf63d3f661c7",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "disclosures": [
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.digest",
+            "value": "29d037bfe81a18c840ef1f913664109e91bbd800474a450da599b1b4438c3535",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "a11341e6554bc3da6141dec564e6aed401e61335975aa16dbe9d825c64385c53d6cb53f3049fb3929e91c109f22c7bc460b0bbd4780d3e605915e26e378b0708"
+          },
+          "salt": "0831bfd8dfd7be633d5380b0606bf5be"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.resource",
+            "value": "qualification-slot",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "3fbd41e3306bacbf81eb15c8b1e835127ac883a2265c35ed62f408724304cd3aca497309794498676c76bc2e7fd940ce0ca785b950ec9f01e2c9c395801e7509"
+          },
+          "salt": "1b445d93c3816ef09ace01fbea6f7648"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.quantity",
+            "value": 2,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "7483db37f7dda3fed7f4ea6c30c1efa0a3d004e6a4b7b85e09fc92d76a7fbf9ed14ec3ac6a087193b1f28194f74cf6a871ec7cc8522d60371023c74ba2901403"
+          },
+          "salt": "b1342f159eeacc375671af27ad027751"
+        },
+        {
+          "attestation": {
+            "attester": "reviewer",
+            "subject": "fixture-subject",
+            "path": "review.approved",
+            "value": true,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "cfc2d6a6587661777cc1b8deabbfdf065712ec056e6558fdf159e275e7a10d1d64612bb4f4c2f915ffb203362ca56fe2170fd3abb10395f897b8684f67419d0c"
+          },
+          "salt": "054e810cabed406e0e0ec61f677cb117"
+        }
+      ],
+      "trace_rows": [
+        {
+          "field": "action.resource",
+          "operator": "==",
+          "required": true,
+          "threshold": "qualification-slot",
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "action.quantity",
+          "operator": "<=",
+          "required": true,
+          "threshold": 1,
+          "passed": false,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "review.approved",
+          "operator": "==",
+          "required": true,
+          "threshold": true,
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        }
+      ],
+      "document_digest": "sha256:ceb66c1e67891aebf8d36a7842155c210dbf3647dc667a7d6824ae857152ada7",
+      "evidence_ref": {
+        "type": "locp-verdict/1",
+        "digest": "sha256:ceb66c1e67891aebf8d36a7842155c210dbf3647dc667a7d6824ae857152ada7",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "original_verification": true,
+      "original_aae": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "stellarminds.ai.evidence": {
+              "type": "locp-verdict/1",
+              "digest": "sha256:ceb66c1e67891aebf8d36a7842155c210dbf3647dc667a7d6824ae857152ada7",
+              "audience": "fixture-audience",
+              "nonce": "0123456789abcdef0123456789abcdef"
+            }
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "denied",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "74d9c9038c6f0e4e1186d7822119318f7669d14239d9f2fb1eab3493cee38ccabdab011dcf34921224f2e7eea1c619576c78f7a3f0886bb989fddab742366b08"
+      }
+    },
+    {
+      "id": "non-compliant",
+      "policy": {
+        "$schema": "https://stellarminds.ai/schemas/mrr/v1",
+        "rule_id": "reservation-fixture",
+        "agency": "fixture",
+        "cfr_reference": "fixture-only",
+        "version": "1",
+        "title": "Bounded fixture reservation",
+        "description": "Local test policy, not a legal claim",
+        "status": "ACTIVE",
+        "effective_date": "2026-01-01",
+        "conditions": [
+          {
+            "field": "action.quantity",
+            "operator": "<=",
+            "value": 1
+          }
+        ]
+      },
+      "signed_policy": {
+        "authority": "authority",
+        "policy_hash": "sha256:8ef79e3ed9bc4291c4572e09867f7fc40091d3beb16bf64e2ccd90d4567459a3",
+        "sig": "6a450156c03b715afd29517314629a8216d75d875075ab9aec7c1655c988e21520356ababd582f47968c60ac509825bf175b18576389059d4d11df3b3b3d6a09"
+      },
+      "document": {
+        "type": "locp-verdict/1",
+        "subject": "fixture-subject",
+        "rule_id": "reservation-fixture",
+        "policy": {
+          "authority": "authority",
+          "policy_hash": "sha256:8ef79e3ed9bc4291c4572e09867f7fc40091d3beb16bf64e2ccd90d4567459a3",
+          "sig": "6a450156c03b715afd29517314629a8216d75d875075ab9aec7c1655c988e21520356ababd582f47968c60ac509825bf175b18576389059d4d11df3b3b3d6a09"
+        },
+        "as_of": "2026-12-17",
+        "inputs": {
+          "commitment": "sha256:9442cb6260c9e3287a518b111acb6b3820a1f0b7eaaea1ed882dab20903cc120",
+          "leaves": [
+            "sha256:35418650352fe7f06437543d3e7fec7ccc775a2bc21486e4403939f2522e9355",
+            "sha256:ce160b26852e73f454630ed51496637db49edc7c16f04e588736b0b8bdc9c3a7",
+            "sha256:d85f4153b74abfb8d12274c4d753680ecea388a82e832c159ad72fa6e359a748",
+            "sha256:ebd808d4e40dbe311fbd3629d3a0b993a5eb47e1198fc2db2adbd39debe5feb9"
+          ],
+          "attesters": {
+            "action.digest": "observer",
+            "action.resource": "observer",
+            "action.quantity": "observer",
+            "review.approved": "reviewer"
+          }
+        },
+        "outcome": "NON_COMPLIANT",
+        "trace": "sha256:01e56988afa9a60a818ebff328419397f180f360b4e82698fa1964c6a4d8de3d",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "disclosures": [
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.digest",
+            "value": "29d037bfe81a18c840ef1f913664109e91bbd800474a450da599b1b4438c3535",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "a11341e6554bc3da6141dec564e6aed401e61335975aa16dbe9d825c64385c53d6cb53f3049fb3929e91c109f22c7bc460b0bbd4780d3e605915e26e378b0708"
+          },
+          "salt": "87d204035da31ce9b356848ffb8b5755"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.resource",
+            "value": "qualification-slot",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "3fbd41e3306bacbf81eb15c8b1e835127ac883a2265c35ed62f408724304cd3aca497309794498676c76bc2e7fd940ce0ca785b950ec9f01e2c9c395801e7509"
+          },
+          "salt": "7405aa6eb31a11671773f507632a1dcb"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.quantity",
+            "value": 2,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "7483db37f7dda3fed7f4ea6c30c1efa0a3d004e6a4b7b85e09fc92d76a7fbf9ed14ec3ac6a087193b1f28194f74cf6a871ec7cc8522d60371023c74ba2901403"
+          },
+          "salt": "b865e48bb313c444b59f0a4ef94491a8"
+        },
+        {
+          "attestation": {
+            "attester": "reviewer",
+            "subject": "fixture-subject",
+            "path": "review.approved",
+            "value": true,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "cfc2d6a6587661777cc1b8deabbfdf065712ec056e6558fdf159e275e7a10d1d64612bb4f4c2f915ffb203362ca56fe2170fd3abb10395f897b8684f67419d0c"
+          },
+          "salt": "8f4bc4977fdf1cf21c5f08b73533e478"
+        }
+      ],
+      "trace_rows": [
+        {
+          "field": "action.quantity",
+          "operator": "<=",
+          "required": true,
+          "threshold": 1,
+          "passed": false,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        }
+      ],
+      "document_digest": "sha256:20c537a8c4ca16376e58f00afb738181e713e79fbfe30b8eac4942c60890da2a",
+      "evidence_ref": {
+        "type": "locp-verdict/1",
+        "digest": "sha256:20c537a8c4ca16376e58f00afb738181e713e79fbfe30b8eac4942c60890da2a",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "original_verification": true,
+      "original_aae": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "stellarminds.ai.evidence": {
+              "type": "locp-verdict/1",
+              "digest": "sha256:20c537a8c4ca16376e58f00afb738181e713e79fbfe30b8eac4942c60890da2a",
+              "audience": "fixture-audience",
+              "nonce": "0123456789abcdef0123456789abcdef"
+            }
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "denied",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "9545c54a009facddc6dba4ac21d1214560c0ebdf871b2fbbd6213103249585c8ecc02ccf44bb1a9447ff445c9143e0eaa8a37bb917b5eb62274bc93336f0de0d"
+      }
+    },
+    {
+      "id": "not-applicable",
+      "policy": {
+        "$schema": "https://stellarminds.ai/schemas/mrr/v1",
+        "rule_id": "reservation-fixture",
+        "agency": "fixture",
+        "cfr_reference": "fixture-only",
+        "version": "1",
+        "title": "Bounded fixture reservation",
+        "description": "Local test policy, not a legal claim",
+        "status": "ACTIVE",
+        "effective_date": "2026-01-01",
+        "conditions": [
+          {
+            "field": "action.resource",
+            "operator": "==",
+            "value": "qualification-slot",
+            "required": false
+          },
+          {
+            "field": "action.quantity",
+            "operator": "<=",
+            "value": 1,
+            "required": false
+          },
+          {
+            "field": "review.approved",
+            "operator": "==",
+            "value": true,
+            "discretionary": true,
+            "required": false
+          }
+        ]
+      },
+      "signed_policy": {
+        "authority": "authority",
+        "policy_hash": "sha256:cb03f56e7cb1367c4c88650a7c3f762afa8f19947ff74305b94bbe637d4fe1ca",
+        "sig": "78448bc76f3d7205003d1f465cf72e547860f37d55e5b5789ccf49bcfe75031f24fa654686aeaf8dcc7485ab9153159dd7a73645444ad32a37b8283d72a64a09"
+      },
+      "document": {
+        "type": "locp-verdict/1",
+        "subject": "fixture-subject",
+        "rule_id": "reservation-fixture",
+        "policy": {
+          "authority": "authority",
+          "policy_hash": "sha256:cb03f56e7cb1367c4c88650a7c3f762afa8f19947ff74305b94bbe637d4fe1ca",
+          "sig": "78448bc76f3d7205003d1f465cf72e547860f37d55e5b5789ccf49bcfe75031f24fa654686aeaf8dcc7485ab9153159dd7a73645444ad32a37b8283d72a64a09"
+        },
+        "as_of": "2026-12-17",
+        "inputs": {
+          "commitment": "sha256:21c30c740be63e8ae514a6597893c8e917b2d4d8f1062e0cbce3cc14ef627a94",
+          "leaves": [
+            "sha256:1a54ce479093ce868237f9d843e7bebeed1f76a800fd57c0b66d557c02df9348",
+            "sha256:3e6888606f0a5953dc50cf3c997238a6971a63d7c9ea884166d5163d08190678",
+            "sha256:447d37ef84e19fcbeffebae2a504cd041c48d30eeb68c3c75f32c0d86478e3a4",
+            "sha256:4db41bdac02ed52a020e1472dc29184aff4b678648472d83f9e7b2d004955f14"
+          ],
+          "attesters": {
+            "action.digest": "observer",
+            "action.resource": "observer",
+            "action.quantity": "observer",
+            "review.approved": "reviewer"
+          }
+        },
+        "outcome": "NOT_APPLICABLE",
+        "trace": "sha256:459559286a35161be5931b94fc52d7646de8a5088fe0290fbe0ea1b093938f0a",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "disclosures": [
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.digest",
+            "value": "29d037bfe81a18c840ef1f913664109e91bbd800474a450da599b1b4438c3535",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "a11341e6554bc3da6141dec564e6aed401e61335975aa16dbe9d825c64385c53d6cb53f3049fb3929e91c109f22c7bc460b0bbd4780d3e605915e26e378b0708"
+          },
+          "salt": "f529edabe4d98c865cbf8f5c888a9b16"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.resource",
+            "value": "qualification-slot",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "3fbd41e3306bacbf81eb15c8b1e835127ac883a2265c35ed62f408724304cd3aca497309794498676c76bc2e7fd940ce0ca785b950ec9f01e2c9c395801e7509"
+          },
+          "salt": "45fbec53b8aabe57c8b8ea60689076e2"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.quantity",
+            "value": 1,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "ee4a1fdde154c511e6852cc0c2d472c25b094989be166daa3283635105431b05f045ef56a74bf574bab85cfd13249aef137bd5df9145687e93ba0cef74e51b06"
+          },
+          "salt": "c0bb1a398c1adbe26f54db35f3d272b7"
+        },
+        {
+          "attestation": {
+            "attester": "reviewer",
+            "subject": "fixture-subject",
+            "path": "review.approved",
+            "value": true,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "cfc2d6a6587661777cc1b8deabbfdf065712ec056e6558fdf159e275e7a10d1d64612bb4f4c2f915ffb203362ca56fe2170fd3abb10395f897b8684f67419d0c"
+          },
+          "salt": "2a75b433afaf66351f3ef6fc11ac1694"
+        }
+      ],
+      "trace_rows": [
+        {
+          "field": "action.resource",
+          "operator": "==",
+          "required": false,
+          "threshold": "qualification-slot",
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "action.quantity",
+          "operator": "<=",
+          "required": false,
+          "threshold": 1,
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "review.approved",
+          "operator": "==",
+          "required": false,
+          "threshold": true,
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        }
+      ],
+      "document_digest": "sha256:1f7f8007ba8dee5b5aa7261d86d2df4ae25da149289bc3d9f55cfdb3898facc2",
+      "evidence_ref": {
+        "type": "locp-verdict/1",
+        "digest": "sha256:1f7f8007ba8dee5b5aa7261d86d2df4ae25da149289bc3d9f55cfdb3898facc2",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "original_verification": true,
+      "original_aae": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "stellarminds.ai.evidence": {
+              "type": "locp-verdict/1",
+              "digest": "sha256:1f7f8007ba8dee5b5aa7261d86d2df4ae25da149289bc3d9f55cfdb3898facc2",
+              "audience": "fixture-audience",
+              "nonce": "0123456789abcdef0123456789abcdef"
+            }
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "denied",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "984bd865a89e56c65bd1623addfc38141cb60e1a9810d9fbe1db70a7df437d7f2509d415508c9529513bdb2c0f6beeb74bb62b4163f77bbd4e7269ec18a35a07"
+      }
+    },
+    {
+      "id": "boolean-quantity",
+      "policy": {
+        "$schema": "https://stellarminds.ai/schemas/mrr/v1",
+        "rule_id": "reservation-fixture",
+        "agency": "fixture",
+        "cfr_reference": "fixture-only",
+        "version": "1",
+        "title": "Bounded fixture reservation",
+        "description": "Local test policy, not a legal claim",
+        "status": "ACTIVE",
+        "effective_date": "2026-01-01",
+        "conditions": [
+          {
+            "field": "action.resource",
+            "operator": "==",
+            "value": "qualification-slot"
+          },
+          {
+            "field": "action.quantity",
+            "operator": "<=",
+            "value": 1
+          },
+          {
+            "field": "review.approved",
+            "operator": "==",
+            "value": true,
+            "discretionary": true
+          }
+        ]
+      },
+      "signed_policy": {
+        "authority": "authority",
+        "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+        "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+      },
+      "document": {
+        "type": "locp-verdict/1",
+        "subject": "fixture-subject",
+        "rule_id": "reservation-fixture",
+        "policy": {
+          "authority": "authority",
+          "policy_hash": "sha256:2c0f559a863359f2f554ca5ab71e375cebf2bba6fcc6f1be06c334a935e65e26",
+          "sig": "81b2d3b063855bb306405f715c22140200406bba40ed49fd5fc2ee531815533241b342018f9cff3cd147fa17c685483a94eaa69df16e4e080cdff7a7ae8c6502"
+        },
+        "as_of": "2026-12-17",
+        "inputs": {
+          "commitment": "sha256:61aec2cbb54ec978c5a60daae1c6ab8de72c5e2882f71f7aeca6a40aa6b1d963",
+          "leaves": [
+            "sha256:10ea091642fba6543334dc5ab5692326eb9597ac03b2fd8b9fa8923feae86fd9",
+            "sha256:8b46eb6f0ba63e0ae0117808461043d30f1b84d27d7cf28f6c3452a7293ce41e",
+            "sha256:a2e56509f2796f8da1c3a20d36e7dcc1e443fcb734f0f85f8e3a9c99081192fe",
+            "sha256:c19380b19a65c1115edffbdd3244682328bcdd70a075f61c4c0dd3bcfa559060"
+          ],
+          "attesters": {
+            "action.digest": "observer",
+            "action.resource": "observer",
+            "action.quantity": "observer",
+            "review.approved": "reviewer"
+          }
+        },
+        "outcome": "PARTIAL",
+        "trace": "sha256:7280db67e75e7be50b42c66dfb35522364553734dc9a5e692d2ebf63d3f661c7",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "disclosures": [
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.digest",
+            "value": "29d037bfe81a18c840ef1f913664109e91bbd800474a450da599b1b4438c3535",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "a11341e6554bc3da6141dec564e6aed401e61335975aa16dbe9d825c64385c53d6cb53f3049fb3929e91c109f22c7bc460b0bbd4780d3e605915e26e378b0708"
+          },
+          "salt": "b81a0b27440970276633909645f20f65"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.resource",
+            "value": "qualification-slot",
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "3fbd41e3306bacbf81eb15c8b1e835127ac883a2265c35ed62f408724304cd3aca497309794498676c76bc2e7fd940ce0ca785b950ec9f01e2c9c395801e7509"
+          },
+          "salt": "568cffea416a7bf7f67b07a6c43b26a6"
+        },
+        {
+          "attestation": {
+            "attester": "observer",
+            "subject": "fixture-subject",
+            "path": "action.quantity",
+            "value": true,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "3ba09c885ada38e5d5319cbe9d0039a7465ec85c52bc6ef33c7e362f7becc6e5328c4e423411bc15b098080f68ba6adf28b2a3a2b569d2947746bb80eb2b270f"
+          },
+          "salt": "c2cdfa9d75c1ff5adbd7680a2afa2e7b"
+        },
+        {
+          "attestation": {
+            "attester": "reviewer",
+            "subject": "fixture-subject",
+            "path": "review.approved",
+            "value": true,
+            "observed_at": "2026-12-17T21:00:00Z",
+            "sig": "cfc2d6a6587661777cc1b8deabbfdf065712ec056e6558fdf159e275e7a10d1d64612bb4f4c2f915ffb203362ca56fe2170fd3abb10395f897b8684f67419d0c"
+          },
+          "salt": "1f4c7125dfa83b9fb6688baac075070c"
+        }
+      ],
+      "trace_rows": [
+        {
+          "field": "action.resource",
+          "operator": "==",
+          "required": true,
+          "threshold": "qualification-slot",
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "action.quantity",
+          "operator": "<=",
+          "required": true,
+          "threshold": 1,
+          "passed": false,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        },
+        {
+          "field": "review.approved",
+          "operator": "==",
+          "required": true,
+          "threshold": true,
+          "passed": true,
+          "not_applicable": false,
+          "needs_review": false,
+          "error": false
+        }
+      ],
+      "document_digest": "sha256:3f69ae345a4e42e04e6b7240fd45cfc8a7463b16ae9dde7951fd7ee33f0b9278",
+      "evidence_ref": {
+        "type": "locp-verdict/1",
+        "digest": "sha256:3f69ae345a4e42e04e6b7240fd45cfc8a7463b16ae9dde7951fd7ee33f0b9278",
+        "audience": "fixture-audience",
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "original_verification": true,
+      "original_aae": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "stellarminds.ai.evidence": {
+              "type": "locp-verdict/1",
+              "digest": "sha256:3f69ae345a4e42e04e6b7240fd45cfc8a7463b16ae9dde7951fd7ee33f0b9278",
+              "audience": "fixture-audience",
+              "nonce": "0123456789abcdef0123456789abcdef"
+            }
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "denied",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "907144b406e635e2e582fa702f0a603c57c4b396dc0bd157ecb4ee7962be8b8e2bc97b5733648b5359166802beb261d20a219d9ca9f8958d6b52a4fc4659fc0f"
+      }
+    }
+  ]
+}
