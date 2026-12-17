@@ -535,6 +535,18 @@ async fn native_claims_concurrency_replay_and_sealed_provider_barrier() {
     let refused = f.request(final_op, 7).send().await.unwrap();
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     assert_eq!(f.provider.effects().await, 2);
+    let (new_flow, new_trace) = common::open_flow(&f.server.db, f.owner, f.terms.agent_id).await;
+    f.terms.flow_id = new_flow;
+    f.terms.executor_epoch = 3;
+    f.trace = new_trace;
+    f.policy().await;
+    assert!(!f.held().await.policies[&f.terms.policy_id].active);
+    f.activate().await;
+    let recovered = f.call(final_op, 8).await;
+    assert_eq!(recovered["result"]["structuredContent"]["state"], "applied");
+    assert_eq!(recovered["result"]["structuredContent"]["may_send"], false);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 3);
+    assert_eq!(f.provider.effects().await, 2);
     f.server.cleanup().await;
 }
 
