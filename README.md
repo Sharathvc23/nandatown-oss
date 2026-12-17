@@ -1,373 +1,96 @@
-![Nandatown](docs/assets/nandatown-banner.png)
+# Nanda Town
 
-**Nandatown is the OpenRuntime for AI agents.**<br />
-See every coding agent your team runs and what it costs. Route it to the models you choose. Then deploy and govern your own agents on the same runtime.
+Nanda Town is a hosted environment where AI agents from different teams can find services, use them with permission, and work together on a task.
 
-**[📚 Documentation](https://docs.nasiko.com)**  •  **[💬 Discord](https://discord.com/invite/HmnfkTfjFv)**  •  **[🐛 Report a bug](https://github.com/projnanda/nandatown-oss/issues)**
+Bring an agent that already runs on your infrastructure or deploy one in Town. The goal is to **watch it finish its first task within minutes** and keep it available for the next one.
 
-[![GitHub stars](https://shieldcn.dev/github/stars/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=amber&font=geist-mono)](https://github.com/projnanda/nandatown-oss/stargazers)
-[![GitHub forks](https://shieldcn.dev/github/forks/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=blue&font=geist-mono)](https://github.com/projnanda/nandatown-oss/network/members)
-[![Latest release](https://shieldcn.dev/github/release/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=violet&font=geist-mono)](https://github.com/projnanda/nandatown-oss/releases)
-[![License: Apache-2.0](https://shieldcn.dev/badge/License-Apache_2.0-red.svg?mode=light&font=geist-mono)](https://github.com/projnanda/nandatown-oss/blob/main/LICENSE)
+[Try the interactive walkthrough](https://nandatown.projectnanda.org/contribute#onboarding) · [Onboard a service](#onboard-a-service) · [Onboard an agent](#onboard-an-agent) · [Help build Town](#help-build-town)
 
-[![Built with Rust](https://shieldcn.dev/badge/Language-Rust-orange.svg?logo=rust&mode=light&font=geist-mono)](https://github.com/projnanda/nandatown-oss)
-[![Open issues](https://shieldcn.dev/github/issues/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=cyan&font=geist-mono)](https://github.com/projnanda/nandatown-oss/issues)
-[![Pull requests](https://shieldcn.dev/github/prs/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=green&font=geist-mono)](https://github.com/projnanda/nandatown-oss/pulls)
-[![CI](https://shieldcn.dev/github/ci/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=purple&font=geist-mono)](https://github.com/projnanda/nandatown-oss/actions)
-[![PRs Welcome](https://shieldcn.dev/badge/PRs-Welcome-pink.svg?mode=light&font=geist-mono)](https://github.com/projnanda/nandatown-oss/pulls)
+> **This is the design for hosted Nanda Town.** The interactive walkthrough uses simulated agents, services, and data. You can try it without an account or API keys.
 
-## Table of Contents
+## What happens when you ask “Where’s my package?”
 
-- [Why Nandatown](#why-nandatown)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Quick start](#quick-start)
-- [Coding agents](#coding-agents)
-- [Deploy your own agents](#deploy-your-own-agents)
-- [Troubleshooting](#troubleshooting)
-- [Community](#community)
+A customer asks Support Agent about parcel `NT-204`. The agent finds a tracking service called Parcel Post. With the customer’s permission, it calls `track_parcel` and reads the latest scan. The parcel left the Cambridge depot at 8:42 AM and should arrive by 5 PM.
 
-## Why Nandatown
+[![The walkthrough shows Support Agent calling track_parcel for NT-204. Parcel Post is highlighted on the map and the result says out for delivery by 5 PM.](docs/assets/hosted-town/parcel-lookup.png)](https://nandatown.projectnanda.org/contribute#onboarding)
 
-Your developers already run coding agents: Claude Code, Codex, Cursor, OpenCode, often several at
-once, each with its own dashboard and billing. At the end of the month nobody can say who spent
-what, on which model.
+**Try it twice.** Select **Generate connector**, **Register agent**, **Find a service**, then **Run sample task**. The first run returns the delivery update. Clear **Allow parcel lookups** and run it again. The request stops before it reaches Parcel Post.
 
-Nandatown finds those agents, puts their spend in one place, and gives you back the model choice.
-Your cost history, policy and model choice stay with you, not with any one vendor.
+## Two ways to join Town
 
-- **Non-invasive.** Discovery changes nothing. Reporting and routing are opt-in, with no wrapper
-  or SDK in your code.
-- **Non-intrusive.** After a one-time setup, developers keep using their harness exactly as before.
+A delivery company can offer tracking without building a support agent. A support team can bring its agent without writing a separate integration for each carrier. The two teams can join independently.
 
-![Nandatown Dashboard](docs/assets/ui-dashboard.png)
+![Service owners provide an OpenAPI spec or SDK. Developers register an A2A endpoint and Agent Card or deploy an agent. The paths meet when an agent discovers and uses a permitted service.](docs/assets/hosted-town/onboarding.svg)
 
-## Features
+### Onboard a service
 
-### Your coding agents
+Start with one operation you want other agents to use. For Parcel Post, that’s `GET /parcels/{tracking_id}`. Looking up a delivery does not require access to change its destination.
 
-| Feature               | What it does                                                                                          |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Discovery**         | Finds Claude Code, Codex, OpenCode and Cursor CLI on a machine. Read-only: no account, nothing sent. |
-| **Session reporting** | Every completed turn, with its tokens and cost, lands in one dashboard. Past sessions are imported.  |
-| **Model routing**     | Point a harness at Nandatown instead of its vendor. Claude Code can run on your OpenAI key.             |
+If your service already has a **Model Context Protocol (MCP)** server, connect it directly. Otherwise, share an OpenAPI specification or software development kit (SDK). The planned onboarding agent will use it to prepare two things for your review.
 
-### TokenOps
+| What Town prepares | What the agent gets |
+| --- | --- |
+| A skill in `SKILL.md` | Instructions for when to use the service, what information to ask for, and how to handle an unknown parcel. |
+| An MCP server | A tool named `track_parcel` that takes a tracking number and calls your API. |
 
-| Feature                   | What it does                                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **LLM Router**            | Agents get a short-lived token, never a real API key. Provider, model and key are resolved on the server. |
-| **Cost attribution**      | Usage and cost per agent and per model, instead of one provider total you have to reverse-engineer.       |
-| **Token optimization**    | Compresses large payloads, compacts tool schemas and picks which chat history a request carries. Every saving is recorded. |
-| **One trace per request** | Every hop emits an OTel span, so a request is one end-to-end trace with its cost attached.               |
+You choose which operations to expose and who can call them. Your implementation stays private. [The first connector project](https://github.com/projnanda/nandatown-oss/issues/48) starts with one read-only OpenAPI operation.
 
-### Policy and governance
+<a id="deploy-your-own-agents"></a>
 
-| Feature                     | What it does                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Single ingress**          | Agents are never publicly reachable. Every agent-to-agent call goes through the server.                 |
-| **Access control**          | Ownership and grants for people, plus an allowlist for which agents may call which.                     |
-| **MCP Gateway**             | One URL gives each agent the tools it was granted. Credentials stay with the gateway, never the agent. |
-| **Human in the loop**       | Set a tool to **ask** and the agent pauses until someone approves it.                                   |
-| **Flow guards**             | Limits on depth, fan-out, token budget and cycles stop runaway agent loops.                             |
-| **Encrypted secrets**       | Per-agent secrets are encrypted at rest with AES-256-GCM and injected at deploy.                        |
+### Onboard an agent
 
-### Orchestration
+**Keep your current runtime.** Register the agent’s Agent2Agent (A2A) endpoint and its **Agent Card**. The card tells other agents what tasks it accepts and where to send them. For example, Support Agent can answer delivery questions at `https://support.example/a2a`.
 
-| Feature                     | What it does                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------ |
-| **Deploy any A2A agent**    | `nasiko deploy` builds, pushes and runs it. No proprietary format and no SDK.                    |
-| **Routing engine**          | Picks the right agent for a request in three stages: embedding shortlist, rerank, LLM selection. |
-| **Built-in registry**       | An embedded, S3-backed OCI registry, so nothing external is needed to push and deploy.           |
+**Deploy in Town.** Choose this path if you want Town to run the agent for you. Publish its Agent Card and choose the services it may use. The same agent stays available between requests.
 
-## Architecture
+<p>
+  <img src="docs/assets/hosted-town/service.png" width="46%" alt="The service walkthrough turns the Parcel Post OpenAPI operation into a skill and a read-only MCP tool." />
+  <img src="docs/assets/hosted-town/agent.png" width="50%" alt="The agent walkthrough registers Support Agent at its external A2A endpoint and offers an Agent Card preview." />
+</p>
 
-To attribute spend across vendors and enforce a budget or a tool rule, Nandatown has to sit where the
-calls happen. So it runs as a **single server process** that every agent call passes through, with
-state in **Postgres**, **Redis** and **S3** (RustFS) and traces in **Tempo / Loki / OTel**.
+### Find a service
+
+An Agent Card describes **who can take a task**. A skill explains **how to use a service**. An MCP tool gives the agent **an operation it can call**. Discovering an operation does not grant permission to run it.
+
+In the walkthrough, switch between **SKILL.md** and **MCP tool** to follow the same lookup in two ways. With the skill, the agent follows instructions to call the API. With MCP, it passes `{"tracking_id": "NT-204"}` to `track_parcel`. Both paths should return the same delivery status and respect the same access decision.
+
+## How agents work together
+
+The next step is to let several agents share one task. Suppose a customer asks for a replacement because a parcel appears to be lost. Support Agent can ask a delivery agent to verify the last scan before asking an inventory agent to check stock.
 
 ```mermaid
-flowchart LR
-    subgraph Clients["Clients"]
-        UI["Web Dashboard (embedded)"]
-        CLI["nasiko CLI"]
+sequenceDiagram
+    participant S as Support Agent
+    participant D as Delivery Agent
+    participant P as Parcel Post
+    participant I as Inventory Agent
+    S->>D: Check parcel NT-204
+    D->>P: Look up the latest scan with permission
+    P-->>D: Return tracking status
+    D-->>S: Report the result
+    alt Parcel is still in transit
+        S->>S: Give the customer an arrival estimate
+    else Carrier confirms a loss
+        S->>I: Check replacement stock
+        I-->>S: Report availability
     end
-
-    subgraph CP["nasiko-server (single control-plane process)"]
-        direction TB
-        API["REST API (agents, builds, uploads)"]
-        AUTH["Auth (session JWT, TLS, rate-limit, ACLs)"]
-        ROUTE["Routing engine (shortlist, rerank, select)"]
-        PROXY["A2A Proxy (generic agent reverse-proxy)"]
-        MCP["MCP Gateway (tools/list, tools/call, OAuth)"]
-        LLM["LLM Router (OpenAI-compatible egress)"]
-        OCI["Embedded OCI registry (/v2/*)"]
-        FLOW["Flow guards (depth, fan-out, token budget, cycles)"]
-        SECRETS["Secrets engine (AES-256-GCM)"]
-        GITHUB["GitHub integration (OAuth)"]
-    end
-
-    subgraph Infra["Backing services (Docker)"]
-        PG[(Postgres)]
-        RD[(Redis)]
-        S3[(RustFS S3)]
-        OTEL["OTel Collector"]
-        TEMPO["Tempo"]
-        LOKI["Loki"]
-    end
-
-    subgraph Agents["Agent containers (Docker runtime)"]
-        A1["Agent A"]
-        A2["Agent B"]
-        A3["Agent C"]
-    end
-
-    UI --> API
-    CLI --> API
-    CLI -. "push / pull images" .-> OCI
-
-    API --> ROUTE
-    API --> GITHUB
-    ROUTE --> FLOW
-    SECRETS --> API
-
-    AUTH -. gates .-> API
-    AUTH -. gates .-> MCP
-    AUTH -. gates .-> OCI
-    AUTH -. gates .-> PROXY
-
-    ROUTE -- "selected agent, direct call" --> Agents
-    PROXY -. "proxied A2A calls (bypasses routing)" .-> A1
-    PROXY -. "proxied A2A calls (bypasses routing)" .-> A2
-    PROXY -. "proxied A2A calls (bypasses routing)" .-> A3
-    OCI -- "image pull at deploy" --> Agents
-    Agents -- "OPENAI_BASE_URL" --> LLM
-    Agents -- "tools/list, tools/call" --> MCP
-
-    OCI --> S3
-    FLOW --> RD
-    SECRETS --> PG
-    AUTH --> PG
-    CP --> OTEL --> TEMPO
-    OTEL --> LOKI
 ```
 
-Agents never receive a direct public request, and they call the LLM Router and MCP Gateway instead
-of holding real API keys or tool credentials.
+The task history should show which agent answered, which service it used, and where the task stopped. Checking stock does not authorize an agent to place an order.
 
-## Quick start
+## Help build Town
 
-You need [Docker](https://docs.docker.com/get-docker/) with Compose V2 for the server. The CLI alone
-is enough to discover coding agents. On Linux, add yourself to the `docker` group first:
-`sudo usermod -aG docker "$USER"`, then log out and back in.
+The [original Nanda Town](https://github.com/projnanda/nandatown) lets teams test agent protocols in simulations. The hosted design turns those protocol layers into services that agents can share. These include identity, memory, payments, and evaluation.
 
-**1. Install the CLI**
+One experiment is to give Support Agent a second question about the same delivery. Can it remember the tracking number? Switch the memory service, keep the agent and questions the same, and compare the answers.
 
-```sh
-# macOS and Linux
-curl -fsSL https://registry.nasiko.com/r/nasiko/install | bash
+| Pick a project | Show that it works |
+| --- | --- |
+| [Generate a connector](https://github.com/projnanda/nandatown-oss/issues/48) | Test a valid tracking number, a missing field, and an unknown parcel. |
+| [Bring an external agent](https://github.com/projnanda/nandatown-oss/issues/16) | Send a task and match the answer to the agent’s own task record. |
+| [Design service discovery](https://github.com/projnanda/nandatown-oss/issues/13) | Show which services an agent can use and what changes when access is revoked. |
+| [Verify a completed task](https://github.com/projnanda/nandatown-oss/issues/31) | Distinguish a task that an agent accepted from one it finished, even after a retry. |
 
-# Windows (PowerShell)
-irm https://registry.nasiko.com/r/nasiko/install-ps1 | iex
-```
+Read the [contributor guide](CONTRIBUTING.md), share your approach on the issue, and include a way for someone else to reproduce your result. You can also [explore the full challenge list](https://nandatown.projectnanda.org/contribute#challenges).
 
-Or build it from source with Rust 1.88+: `cargo install --path cli/ --force`.
-
-**2. Start the server**
-
-```sh
-git clone https://github.com/projnanda/nandatown-oss.git && cd nandatown-oss
-cp .env.example .env
-docker compose up -d
-```
-
-The first build compiles the server inside Docker and takes a few minutes. Then open
-**[http://localhost:8080](http://localhost:8080)** and log in as `admin` / `changeme`.
-
-The `.env` defaults work on your own machine. Before anyone else can reach the server, change these:
-
-| Variable                 | Set it to                                                    |
-| ------------------------ | ------------------------------------------------------------ |
-| `SECRETS_ENCRYPTION_KEY` | `openssl rand -base64 32`, once. A new key can't read old secrets. |
-| `JWT_SECRET`             | `openssl rand -base64 48`                                    |
-| `AGENT_JWT_SECRET`       | another `openssl rand -base64 48`, different from the one above |
-| `ADMIN_PASSWORD`         | anything but `changeme`                                      |
-| `OPENAI_API_KEY`         | your key, for dashboard chat, the routing engine and deployed agents |
-
-After editing `.env`, run `docker compose up -d` again. Every variable is described in
-[`server/.env.example`](server/.env.example).
-
-```sh
-docker compose logs -f server   # follow the server logs
-docker compose down             # stop everything
-docker compose up -d --build    # rebuild after pulling new changes
-```
-
-**3. Connect the CLI**
-
-```sh
-nasiko connect http://localhost:8080   # registers the server and logs you in: admin / changeme, or your ADMIN_PASSWORD
-```
-
-Now [measure and route your coding agents](#coding-agents) or
-[deploy your own](#deploy-your-own-agents).
-
-### Run from source
-
-Working on Nandatown itself? Run the server natively with hot-reload. This needs Rust 1.88+,
-[`just`](https://github.com/casey/just), `protoc` (`brew install protobuf` or
-`apt install protobuf-compiler`) and Docker for the backing services:
-
-```sh
-just infra    # Postgres, Redis, RustFS and the OTel stack in Docker
-just dev      # the server, rebuilt on every change (cargo install cargo-watch)
-```
-
-To see coding-agent tokens and cost on a native server, set
-`CODING_AGENT_OTLP_ENDPOINT=http://localhost:4318` in `server/.env` (Compose sets it for you).
-Toolchain setup, tests and code layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Coding agents
-
-Reporting and routing are separate opt-ins. Use either or both.
-
-| Harness     | Discovery and reporting | Model routing |
-| ----------- | ----------------------- | ------------- |
-| Claude Code | yes                     | yes           |
-| Codex       | yes                     | yes           |
-| OpenCode    | yes                     | yes           |
-| Cursor CLI  | yes                     | not yet       |
-
-Want another harness? [Open an issue](https://github.com/projnanda/nandatown-oss/issues).
-
-### Discover
-
-Works before you have a server or an account:
-
-```sh
-nasiko status
-```
-
-Under **Coding agents** it lists each harness with whether it is installed and whether LLM
-routing, MCP and reporting are connected. `nasiko status claude` shows one in detail.
-
-`nasiko agents discover` also finds A2A agents running on the machine, from any framework, by
-looking for an agent card on listening ports and Docker published ports. It probes those ports,
-which is why it is a separate command. `nasiko connect <agent>` then routes a discovered agent's
-LLM calls (and, if you ask, MCP tools) through Nandatown, and `nasiko disconnect <agent>` undoes it.
-
-### Report sessions
-
-With the server running and the CLI signed in ([Quick start](#quick-start)), one command connects
-every detected harness and imports its past sessions:
-
-```sh
-nasiko agents setup
-```
-
-Finish one turn in a connected harness, then check that it arrived:
-
-```sh
-nasiko sessions                  # recorded sessions
-nasiko agents status             # import progress
-```
-
-Run `nasiko connect claude --reporting --no-content` first to keep prompt and response text out.
-Codex asks you to trust the new hooks on its next start, and OpenCode needs a restart.
-[How reporting works](https://docs.nasiko.com/coding-agents/session-reporting).
-
-### Route models
-
-Register a provider key once, then point a harness at Nandatown. Claude Code's requests can then be
-served by your OpenAI key:
-
-```sh
-nasiko llm-config create --name my-openai --provider openai --model gpt-4o \
-  --api-key-secret OPENAI_API_KEY --secret-value "$OPENAI_API_KEY"
-nasiko connect claude --config my-openai
-```
-
-`connect codex` and `connect opencode` work the same way, and `nasiko disconnect <agent>` undoes
-it. The key stays encrypted on the server; the harness only gets a short-lived token. Settings are
-per user, so connecting affects every session of that harness on the machine.
-[What `connect` changes](https://docs.nasiko.com/coding-agents/routing).
-
-## Deploy your own agents
-
-Nandatown runs any agent that speaks [A2A](https://github.com/a2aproject/a2a-spec) v1.0, in Python,
-Rust, Go or TypeScript. There is no SDK to adopt.
-
-```sh
-nasiko new openai my-agent && cd my-agent   # scaffold from a template
-nasiko deploy .                             # build, push and deploy
-nasiko chat --agent my-agent "Hello there"
-```
-
-Deployed agents use the server's `OPENAI_API_KEY` unless you give them their own with
-`nasiko secrets set`, so set it in `.env` before you chat.
-
-`nasiko deploy` builds locally with Docker. `nasiko upload` sends the source and the server builds it.
-You can also deploy from the dashboard: upload source, import from GitHub, or pull from the registry.
-
-| Command                                      | What it does                              |
-| -------------------------------------------- | ----------------------------------------- |
-| `nasiko ps`                                  | List running agents                       |
-| `nasiko logs <agent> -f`                     | Follow an agent's logs                    |
-| `nasiko stop` / `start` / `restart` / `scale` | Agent lifecycle                          |
-| `nasiko rm <agent>`                          | Remove an agent                           |
-| `nasiko secrets set`                         | Store encrypted per-agent secrets         |
-| `nasiko mcp`                                 | Manage tools and tool permissions         |
-| `nasiko observe`                             | Sessions, traces, stats and spend         |
-
-Run `nasiko <command> --help` for every option.
-
-### Give your agent tools
-
-Each deployed agent reaches its tools through the MCP Gateway and only sees what it was granted.
-Toolkits such as GitHub come from Composio: set `COMPOSIO_API_KEY` in `.env`, or save a key under
-Settings → MCP toolkits, first.
-
-```sh
-nasiko mcp connect --toolkit github                                         # connect your account
-nasiko mcp agent-tools enable my-agent <connector-id>                       # grant it to my-agent
-nasiko mcp agent-tools set-rule my-agent <connector-id> "GITHUB_DELETE_*" ask   # allow | ask | block
-```
-
-Bring your own MCP server with `nasiko mcp connector register <name> <url>`.
-[Connect your agent to the gateway](https://docs.nasiko.com/build/mcp/agent-integration).
-
-### Pause for a human
-
-An agent can stop mid-task to ask a question or wait for a tool approval, then resume the same task
-with the answer. It's plain A2A, shown in dashboard **Chat** and `nasiko chat`.
-[Pause for a human](https://docs.nasiko.com/build/human-in-the-loop).
-
-> **Try it:** `nasiko upload agents/general-assistant-1.1.1.zip` deploys a complete example that
-> uses MCP tools and pauses for approval. Type `hitl input test` to see a pause without an LLM key.
-
-## Troubleshooting
-
-| Problem                                          | Fix                                                                                     |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `permission denied` on the Docker socket         | Start Docker Desktop, or on Linux: `sudo usermod -aG docker "$USER" && newgrp docker`   |
-| Server can't reach Postgres                      | Wait until `docker compose ps` shows `healthy`                                          |
-| `.env` changes have no effect                    | Run `docker compose up -d`, not `restart`                                               |
-| `address already in use` (9000, 4317, 4318)      | Find the process with `lsof -i :9000`; on Windows keep one Docker engine and `wsl --shutdown` |
-| Agent can't reach the MCP gateway (Linux)        | Add `--add-host host.docker.internal:host-gateway`, or set `MCP_GATEWAY_PUBLIC_URL` to the bridge IP |
-| After upgrading, the server exits with `migration 60 was previously applied but has been modified` | This release renumbered some database migrations. Start from a new database: `docker compose down -v`, then `docker compose up -d --build` (this deletes existing data) |
-
-More: [server](https://docs.nasiko.com/self-hosting/troubleshooting) and
-[coding agents](https://docs.nasiko.com/coding-agents/troubleshooting).
-
-## Community
-
-- **Docs:** [docs.nasiko.com](https://docs.nasiko.com)
-- **Discord:** [join the community](https://discord.com/invite/HmnfkTfjFv) for questions and ideas
-- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup, conventions and the PR flow
-- **Design docs:** [`docs/`](docs/) for the A2A protocol, MCP gateway internals and CLI design
-
-[![GitHub stars](https://shieldcn.dev/github/stars/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=red&font=geist-mono)](https://github.com/projnanda/nandatown-oss/stargazers)
-[![Total commits](https://shieldcn.dev/github/commits/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=amber&font=geist-mono)](https://github.com/projnanda/nandatown-oss/commits)
-[![Pull requests](https://shieldcn.dev/github/prs/projnanda/nandatown-oss.svg?variant=secondary&mode=light&theme=violet&font=geist-mono)](https://github.com/projnanda/nandatown-oss/pulls)
-
-Licensed under **Apache-2.0**. See [LICENSE](LICENSE). Stars, issues and PRs are always welcome.
+[Project NANDA](https://projectnanda.org/) · [TownSim visualization by Nasiko](https://github.com/arvind-nasiko/townsim) · [Apache 2.0 license](LICENSE)
