@@ -219,7 +219,6 @@ impl Owner {
                 old.terms.job_id == terms.job_id
                     && old.terms.connector_id == terms.connector_id
                     && old.terms.tool == terms.tool
-                    && old.terms.flow_id == terms.flow_id
                     && old.profile == profile,
                 "policy_identity_changed",
             )?;
@@ -229,7 +228,8 @@ impl Owner {
                 "policy_epoch",
             )?;
             need(
-                !same_epoch || old.terms.agent_id == terms.agent_id,
+                !same_epoch
+                    || (old.terms.agent_id == terms.agent_id && old.terms.flow_id == terms.flow_id),
                 "replacement_requires_new_epoch",
             )?;
             need(old.revision < MAX_INTEGER, "counter_exhausted")?;

@@ -692,3 +692,23 @@ fn recorded_reference_bytes_match_provenance() {
         provenance["reference_sha256"]
     );
 }
+
+#[test]
+fn replacement_can_bind_a_new_native_flow_only_in_a_new_fenced_epoch() {
+    let (state, mut terms, _) = setup();
+    let profile = state.policies[&id(6)].profile.clone();
+    terms.flow_id = "replacement-flow".into();
+    assert!(
+        state
+            .clone()
+            .put_policy(terms.clone(), profile.clone(), 1_800_000_001)
+            .is_err()
+    );
+    terms.executor_epoch = 2;
+    let mut changed = state;
+    changed.put_policy(terms, profile, 1_800_000_001).unwrap();
+    assert!(!changed.policies[&id(6)].active);
+    assert_eq!(changed.policies[&id(6)].retired_epoch, 1);
+    assert_eq!(changed.policies[&id(6)].terms.flow_id, "replacement-flow");
+    assert_eq!(changed.spent, 0);
+}

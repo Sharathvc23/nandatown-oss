@@ -65,7 +65,10 @@ entries matching known claimed operations. Partial/fixture-only receipts,
 untracked operations, conflicting results and unsupported statuses refuse.
 Late-adoption `prior_activity` is a separate unsupported contract.
 
-Replacing the executor increments its epoch and deactivates the policy. A
+Replacing the executor or binding a new native flow increments its epoch and
+deactivates the policy. Native startup closes interrupted flows; a restart does
+not make the old flow usable again. The owner can bind a new live flow only in
+a new inactive epoch, and needs the provider fence below before proceeding. A
 verified fence must adopt the new epoch and seal every retired epoch before
 activation. It reconciles old `unknown` operations to `applied` or
 `failed_no_effect`, and retires unsent prepared operations. Owner recovery holds
