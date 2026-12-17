@@ -1,0 +1,36 @@
+[package]
+name = "sm-signing"
+version = "0.5.0-alpha.1"
+edition = "2021"
+license = "MIT"
+description = "Algorithm-agile signing (Ed25519 + ML-DSA / FIPS 204) with the sm-signing/hybrid/v1 profile. Prototype; not audited."
+readme = "README.md"
+publish = false
+rust-version = "1.87"
+
+[lib]
+name = "sm_signing"
+
+[features]
+default = ["ed25519", "pq"]
+# Ed25519 signing and verification (signing library and curve arithmetic).
+ed25519 = ["dep:ed25519-dalek", "dep:curve25519-dalek"]
+# ML-DSA (FIPS 204) signing and verification.
+pq = ["dep:ml-dsa"]
+
+[dependencies]
+base64 = "=0.22.1"
+getrandom = { version = "=0.4.3", features = ["sys_rng"] }
+serde_json = "=1.0.154"
+sha2 = "=0.11.3"
+curve25519-dalek = { version = "=5.1.0", optional = true }
+ed25519-dalek = { version = "=3.0.0", optional = true }
+ml-dsa = { version = "=0.1.2", optional = true, default-features = false, features = ["alloc", "rand_core"] }
+
+[[example]]
+name = "hybrid"
+required-features = ["ed25519", "pq"]
+
+[[example]]
+name = "interop"
+required-features = ["ed25519", "pq"]

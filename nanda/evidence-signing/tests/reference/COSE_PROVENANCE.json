@@ -1,0 +1,18 @@
+{
+  "repository": "Sharathvc23/sm-cose",
+  "revision": "00db700d895278b4017c7a54abff8fad752ecea7",
+  "license": "MIT",
+  "scope": "Narrow Rust framing adaptation, not a general CBOR/SCITT implementation. Versioned NANDA header policy is additional.",
+  "source_files_sha256": {
+    "sm_cose/cose.py": "485f122672caa6940d9dd355acefa8f9edb82d46b160a093b666db86d95f3162",
+    "sm_cose/cbor.py": "d0e614951452c905a2860c5d6eff0b331e275282cad041c497a2d5f0922396da",
+    "sm_cose/algs.py": "fe2301ded2989d126133a2a2f96a6d53d95af5fbebedd8d179ace0b2a5c55289",
+    "LICENSE": "9a8e1b1076e8a31e82be4d43b911e14ecb6f7e8d4d4453ece50a917efaee7c17"
+  },
+  "reference_sha256": "911e781d8a511059c28f233d0a18cd12857925b5272063e228363bc932fe1a31",
+  "generator": "External Python 3.11 with pinned sm-cose encode, ProtectedHeader and sig_structure; cryptography Ed25519 signing. No Python in OSS runtime/CI.",
+  "reproduction": "Test-only Ed25519 seed is bytes(range(32)), intentionally public and never an operational key. Build tagged [protected, {}, payload, signature], signing encode([Signature1, original protected bytes, empty external AAD, payload]). Accepted alternate order and nonminimal integer cases cross-check ProtectedHeader/sig_structure. See cases for deliberately malformed variants.",
+  "private_key_bytes_retained": false,
+  "case_count": 27,
+  "accepted_cases": 3
+}

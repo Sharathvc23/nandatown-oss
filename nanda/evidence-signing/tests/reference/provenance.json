@@ -1,0 +1,11 @@
+{
+  "source_repository": "projnanda/nandatown-oss",
+  "source_revision": "97fab4b8187d6c6e77a11626f849fb78f5bf9a3a",
+  "source_path": "nanda/identity/tests/reference/signatures.jsonl",
+  "source_sha256": "2fed2ce20ddc5478da04e34b20cf1f42997683b644510e5f798271171bdfb9db",
+  "derivation": "Retain public, canonical and signature only; omit test private seeds and parsed payloads. Exact canonical UTF-8 content is unchanged.",
+  "cases": 104,
+  "derived_sha256": "632eb82c2ded26911f733b86b6e70561ae4cb76efe083047047d60c2d04ba7fc",
+  "baseline_harness": "projnanda/nandatown 09317903cd7e33ec2a79b88af447b5403c6d2054",
+  "native_test_validation": "cargo +1.94.1 test --locked -p nanda-identity on source_revision: 15 unit + 7 reference tests passed; unchanged source lock."
+}

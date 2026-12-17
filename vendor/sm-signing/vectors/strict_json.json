@@ -1,0 +1,438 @@
+{
+ "format": "sm-signing-vectors/1",
+ "kind": "strict-json",
+ "description": "Strict JSON reading (SPEC \u00a78.3). Input is 'text' (a string) or 'bytes_hex' (UTF-8 bytes). For ok cases 'value' is the parsed value; numbers compare by value (1 equals 1.0).",
+ "max_depth": 128,
+ "cases": [
+  {
+   "id": "ok-object",
+   "text": "{\"a\":1,\"b\":[true,false,null],\"c\":\"x\"}",
+   "ok": true,
+   "value": {
+    "a": 1,
+    "b": [
+     true,
+     false,
+     null
+    ],
+    "c": "x"
+   }
+  },
+  {
+   "id": "ok-surrogate-pair-escape",
+   "text": "\"\\ud83d\\ude00\"",
+   "ok": true,
+   "value": "\ud83d\ude00"
+  },
+  {
+   "id": "ok-integral-float",
+   "text": "{\"v\":1.0}",
+   "ok": true,
+   "value": {
+    "v": 1.0
+   }
+  },
+  {
+   "id": "ok-negative-zero",
+   "text": "-0",
+   "ok": true,
+   "value": 0
+  },
+  {
+   "id": "ok-exponent",
+   "text": "[1e2,2.5E-3]",
+   "ok": true,
+   "value": [
+    100.0,
+    0.0025
+   ]
+  },
+  {
+   "id": "ok-whitespace",
+   "text": " \t\n{ \"a\" : [ ] }\r\n",
+   "ok": true,
+   "value": {
+    "a": []
+   }
+  },
+  {
+   "id": "ok-brackets-in-string",
+   "text": "[\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"]",
+   "ok": true,
+   "value": [
+    "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[["
+   ]
+  },
+  {
+   "id": "ok-same-name-different-objects",
+   "text": "[{\"a\":1},{\"a\":2}]",
+   "ok": true,
+   "value": [
+    {
+     "a": 1
+    },
+    {
+     "a": 2
+    }
+   ]
+  },
+  {
+   "id": "ok-depth-128",
+   "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+   "ok": true
+  },
+  {
+   "id": "ok-integer-of-15-digits",
+   "text": "999999999999999",
+   "ok": true,
+   "value": 999999999999999
+  },
+  {
+   "id": "ok-integer-a-double-holds-exactly",
+   "text": "[9007199254740992,1180591620717411303424]",
+   "ok": true,
+   "value": [
+    9007199254740992,
+    1180591620717411303424
+   ]
+  },
+  {
+   "id": "ok-integer-form-of-a-double",
+   "text": "1134689553888712700",
+   "ok": true,
+   "value": 1134689553888712700
+  },
+  {
+   "id": "ok-max-double",
+   "text": "1.7976931348623157e308",
+   "ok": true,
+   "value": 1.7976931348623157e+308
+  },
+  {
+   "id": "ok-escaped-slash-and-unicode",
+   "text": "\"\\/\\u00e9\"",
+   "ok": true,
+   "value": "/\u00e9"
+  },
+  {
+   "id": "ok-negative-zero-in-array",
+   "text": "[-0,-0.0]",
+   "ok": true,
+   "value": [
+    0,
+    -0.0
+   ]
+  },
+  {
+   "id": "ok-exponent-with-plus",
+   "text": "1E+2",
+   "ok": true,
+   "value": 100.0
+  },
+  {
+   "id": "ok-underflow-to-zero",
+   "text": "1e-400",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "ok-escaped-nul",
+   "text": "\"a\\u0000b\"",
+   "ok": true,
+   "value": "a\u0000b"
+  },
+  {
+   "id": "ok-raw-delete-character",
+   "text": "\"\u007f\"",
+   "ok": true,
+   "value": "\u007f"
+  },
+  {
+   "id": "ok-composed-and-decomposed-names",
+   "text": "{\"\u00e9\":1,\"e\u0301\":2}",
+   "ok": true,
+   "value": {
+    "\u00e9": 1,
+    "e\u0301": 2
+   }
+  },
+  {
+   "id": "ok-objects-at-depth-128",
+   "text": "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
+   "ok": true
+  },
+  {
+   "id": "reject-duplicate-name",
+   "text": "{\"a\":1,\"a\":2}",
+   "ok": false
+  },
+  {
+   "id": "reject-duplicate-name-nested",
+   "text": "{\"x\":{\"a\":1,\"a\":1}}",
+   "ok": false
+  },
+  {
+   "id": "reject-duplicate-name-escaped",
+   "text": "{\"a\":1,\"\\u0061\":2}",
+   "ok": false
+  },
+  {
+   "id": "reject-nan",
+   "text": "NaN",
+   "ok": false
+  },
+  {
+   "id": "reject-infinity",
+   "text": "[Infinity]",
+   "ok": false
+  },
+  {
+   "id": "reject-minus-infinity",
+   "text": "-Infinity",
+   "ok": false
+  },
+  {
+   "id": "reject-overflow-exponent",
+   "text": "1e400",
+   "ok": false
+  },
+  {
+   "id": "reject-overflow-integer",
+   "text": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "ok": false
+  },
+  {
+   "id": "reject-integer-no-double-holds",
+   "text": "9007199254740993",
+   "ok": false
+  },
+  {
+   "id": "reject-integer-no-double-holds-negative",
+   "text": "-9223372036854775809",
+   "ok": false
+  },
+  {
+   "id": "reject-integer-max-u64",
+   "text": "18446744073709551615",
+   "ok": false
+  },
+  {
+   "id": "reject-integer-not-how-jcs-writes-it",
+   "text": "100000000000000000000000",
+   "ok": false
+  },
+  {
+   "id": "reject-integer-long-and-inexact",
+   "text": "123456789012345678901234567890",
+   "ok": false
+  },
+  {
+   "id": "reject-lone-high-surrogate",
+   "text": "\"\\ud800\"",
+   "ok": false
+  },
+  {
+   "id": "reject-lone-low-surrogate-in-name",
+   "text": "{\"\\udc00\":1}",
+   "ok": false
+  },
+  {
+   "id": "reject-reversed-surrogates",
+   "text": "\"\\ude00\\ud83d\"",
+   "ok": false
+  },
+  {
+   "id": "reject-byte-order-mark",
+   "text": "\ufeff{}",
+   "ok": false
+  },
+  {
+   "id": "reject-depth-129",
+   "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+   "ok": false
+  },
+  {
+   "id": "reject-unterminated",
+   "text": "{",
+   "ok": false
+  },
+  {
+   "id": "reject-empty",
+   "text": "",
+   "ok": false
+  },
+  {
+   "id": "reject-trailing-comma",
+   "text": "[1,]",
+   "ok": false
+  },
+  {
+   "id": "reject-single-quotes",
+   "text": "'a'",
+   "ok": false
+  },
+  {
+   "id": "reject-raw-control-character",
+   "text": "\"a\nb\"",
+   "ok": false
+  },
+  {
+   "id": "reject-trailing-garbage",
+   "text": "{} x",
+   "ok": false
+  },
+  {
+   "id": "reject-leading-zero",
+   "text": "01",
+   "ok": false
+  },
+  {
+   "id": "reject-leading-plus",
+   "text": "+1",
+   "ok": false
+  },
+  {
+   "id": "reject-negative-leading-zero",
+   "text": "-01",
+   "ok": false
+  },
+  {
+   "id": "reject-minus-alone",
+   "text": "-",
+   "ok": false
+  },
+  {
+   "id": "reject-trailing-decimal-point",
+   "text": "1.",
+   "ok": false
+  },
+  {
+   "id": "reject-leading-decimal-point",
+   "text": ".5",
+   "ok": false
+  },
+  {
+   "id": "reject-exponent-without-digits",
+   "text": "1e",
+   "ok": false
+  },
+  {
+   "id": "reject-hex-number",
+   "text": "0x10",
+   "ok": false
+  },
+  {
+   "id": "reject-overflow-in-array",
+   "text": "[1,1e400]",
+   "ok": false
+  },
+  {
+   "id": "reject-negative-overflow",
+   "text": "-1e400",
+   "ok": false
+  },
+  {
+   "id": "reject-negative-overflow-integer",
+   "text": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "ok": false
+  },
+  {
+   "id": "reject-lone-low-surrogate",
+   "text": "\"\\udc00\"",
+   "ok": false
+  },
+  {
+   "id": "reject-high-surrogate-then-letter",
+   "text": "\"\\ud800a\"",
+   "ok": false
+  },
+  {
+   "id": "reject-short-unicode-escape",
+   "text": "\"\\u12\"",
+   "ok": false
+  },
+  {
+   "id": "reject-unknown-escape",
+   "text": "\"\\x41\"",
+   "ok": false
+  },
+  {
+   "id": "reject-raw-tab-in-string",
+   "text": "\"a\tb\"",
+   "ok": false
+  },
+  {
+   "id": "reject-line-comment",
+   "text": "[1]//c",
+   "ok": false
+  },
+  {
+   "id": "reject-block-comment",
+   "text": "/*c*/[1]",
+   "ok": false
+  },
+  {
+   "id": "reject-two-values",
+   "text": "true false",
+   "ok": false
+  },
+  {
+   "id": "reject-upper-case-literal",
+   "text": "TRUE",
+   "ok": false
+  },
+  {
+   "id": "reject-truncated-literal",
+   "text": "nul",
+   "ok": false
+  },
+  {
+   "id": "reject-vertical-tab-whitespace",
+   "text": "\u000b[]",
+   "ok": false
+  },
+  {
+   "id": "reject-form-feed-whitespace",
+   "text": "[\f]",
+   "ok": false
+  },
+  {
+   "id": "reject-no-break-space-whitespace",
+   "text": "\u00a0[]",
+   "ok": false
+  },
+  {
+   "id": "reject-objects-at-depth-129",
+   "text": "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
+   "ok": false
+  },
+  {
+   "id": "reject-missing-colon",
+   "text": "{\"a\" 1}",
+   "ok": false
+  },
+  {
+   "id": "reject-number-as-name",
+   "text": "{1:2}",
+   "ok": false
+  },
+  {
+   "id": "reject-invalid-utf8",
+   "bytes_hex": "22ff22",
+   "ok": false
+  },
+  {
+   "id": "reject-overlong-utf8",
+   "bytes_hex": "22c0af22",
+   "ok": false
+  },
+  {
+   "id": "ok-utf8-bytes",
+   "bytes_hex": "7b22c3a9223a317d",
+   "ok": true,
+   "value": {
+    "\u00e9": 1
+   }
+  }
+ ]
+}

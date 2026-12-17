@@ -1,0 +1,214 @@
+{
+ "format": "sm-signing-vectors/1",
+ "kind": "ed25519",
+ "description": "Ed25519 key generation and verification (SPEC \u00a73, \u00a78.1). 'expected' is true, false, or 'key-rejected' when the verifier refuses the public key itself (small-order or non-canonical encoding).",
+ "cases": [
+  {
+   "id": "keygen-ed_a",
+   "op": "keygen",
+   "seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "public_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+  },
+  {
+   "id": "keygen-ed_b",
+   "op": "keygen",
+   "seed_hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+   "public_hex": "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d"
+  },
+  {
+   "id": "keygen-ed_rfc8032_1",
+   "op": "keygen",
+   "seed_hex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+   "public_hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+  },
+  {
+   "id": "rfc8032-test-1",
+   "op": "verify",
+   "note": "RFC 8032 \u00a77.1 TEST 1",
+   "public_hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+   "message_hex": "",
+   "signature_hex": "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b",
+   "expected": true
+  },
+  {
+   "id": "valid",
+   "op": "verify",
+   "note": "a valid signature",
+   "public_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f72",
+   "signature_hex": "016825a9adae5118f9d2b40131c2e5fa04bc6519164fcab631627c2a3fde7b125cccb2cc99339cdbdcf27835d174ecc61626f79015a3e8de72f45a3eb87c4806",
+   "expected": true
+  },
+  {
+   "id": "wrong-message",
+   "op": "verify",
+   "note": "the message changed",
+   "public_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f7221",
+   "signature_hex": "016825a9adae5118f9d2b40131c2e5fa04bc6519164fcab631627c2a3fde7b125cccb2cc99339cdbdcf27835d174ecc61626f79015a3e8de72f45a3eb87c4806",
+   "expected": false
+  },
+  {
+   "id": "wrong-key",
+   "op": "verify",
+   "note": "another key",
+   "public_hex": "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f72",
+   "signature_hex": "016825a9adae5118f9d2b40131c2e5fa04bc6519164fcab631627c2a3fde7b125cccb2cc99339cdbdcf27835d174ecc61626f79015a3e8de72f45a3eb87c4806",
+   "expected": false
+  },
+  {
+   "id": "bit-flip",
+   "op": "verify",
+   "note": "one bit of the signature changed",
+   "public_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f72",
+   "signature_hex": "016825a9adae5118f9d2b50131c2e5fa04bc6519164fcab631627c2a3fde7b125cccb2cc99339cdbdcf27835d174ecc61626f79015a3e8de72f45a3eb87c4806",
+   "expected": false
+  },
+  {
+   "id": "short-signature",
+   "op": "verify",
+   "note": "63 bytes",
+   "public_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f72",
+   "signature_hex": "016825a9adae5118f9d2b40131c2e5fa04bc6519164fcab631627c2a3fde7b125cccb2cc99339cdbdcf27835d174ecc61626f79015a3e8de72f45a3eb87c48",
+   "expected": false
+  },
+  {
+   "id": "long-signature",
+   "op": "verify",
+   "note": "65 bytes",
+   "public_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f72",
+   "signature_hex": "016825a9adae5118f9d2b40131c2e5fa04bc6519164fcab631627c2a3fde7b125cccb2cc99339cdbdcf27835d174ecc61626f79015a3e8de72f45a3eb87c480600",
+   "expected": false
+  },
+  {
+   "id": "s-plus-l",
+   "op": "verify",
+   "note": "S replaced by S + L: the same point equation, but S is not reduced (RFC 8032 requires S < L)",
+   "public_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f72",
+   "signature_hex": "016825a9adae5118f9d2b40131c2e5fa04bc6519164fcab631627c2a3fde7b1249a0a829b496ae33b38f70d8af6ecbdb1626f79015a3e8de72f45a3eb87c4816",
+   "expected": false
+  },
+  {
+   "id": "non-canonical-key-y-p-plus-3",
+   "op": "verify",
+   "note": "a key encoding y = p + 3 (not small order): refused before verifying",
+   "public_hex": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+   "message_hex": "736d2d7369676e696e67206564323535313920766563746f72",
+   "signature_hex": "016825a9adae5118f9d2b40131c2e5fa04bc6519164fcab631627c2a3fde7b125cccb2cc99339cdbdcf27835d174ecc61626f79015a3e8de72f45a3eb87c4806",
+   "expected": "key-rejected"
+  },
+  {
+   "id": "speccheck-0",
+   "op": "verify",
+   "note": "ed25519-speccheck case 0 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+   "message_hex": "8c93255d71dcab10e8f379c26200f3c7bd5f09d9bc3068d3ef4edeb4853022b6",
+   "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+   "expected": "key-rejected"
+  },
+  {
+   "id": "speccheck-1",
+   "op": "verify",
+   "note": "ed25519-speccheck case 1 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+   "message_hex": "9bd9f44f4dcc75bd531b56b2cd280b0bb38fc1cd6d1230e14861d861de092e79",
+   "signature_hex": "f7badec5b8abeaf699583992219b7b223f1df3fbbea919844e3f7c554a43dd43a5bb704786be79fc476f91d3f3f89b03984d8068dcf1bb7dfc6637b45450ac04",
+   "expected": "key-rejected"
+  },
+  {
+   "id": "speccheck-2",
+   "op": "verify",
+   "note": "ed25519-speccheck case 2 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "f7badec5b8abeaf699583992219b7b223f1df3fbbea919844e3f7c554a43dd43",
+   "message_hex": "aebf3f2601a0c8c5d39cc7d8911642f740b78168218da8471772b35f9d35b9ab",
+   "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa8c4bd45aecaca5b24fb97bc10ac27ac8751a7dfe1baff8b953ec9f5833ca260e",
+   "expected": true
+  },
+  {
+   "id": "speccheck-3",
+   "op": "verify",
+   "note": "ed25519-speccheck case 3 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "cdb267ce40c5cd45306fa5d2f29731459387dbf9eb933b7bd5aed9a765b88d4d",
+   "message_hex": "9bd9f44f4dcc75bd531b56b2cd280b0bb38fc1cd6d1230e14861d861de092e79",
+   "signature_hex": "9046a64750444938de19f227bb80485e92b83fdb4b6506c160484c016cc1852f87909e14428a7a1d62e9f22f3d3ad7802db02eb2e688b6c52fcd6648a98bd009",
+   "expected": true
+  },
+  {
+   "id": "speccheck-4",
+   "op": "verify",
+   "note": "ed25519-speccheck case 4 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "cdb267ce40c5cd45306fa5d2f29731459387dbf9eb933b7bd5aed9a765b88d4d",
+   "message_hex": "e47d62c63f830dc7a6851a0b1f33ae4bb2f507fb6cffec4011eaccd55b53f56c",
+   "signature_hex": "160a1cb0dc9c0258cd0a7d23e94d8fa878bcb1925f2c64246b2dee1796bed5125ec6bc982a269b723e0668e540911a9a6a58921d6925e434ab10aa7940551a09",
+   "expected": false
+  },
+  {
+   "id": "speccheck-5",
+   "op": "verify",
+   "note": "ed25519-speccheck case 5 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "cdb267ce40c5cd45306fa5d2f29731459387dbf9eb933b7bd5aed9a765b88d4d",
+   "message_hex": "e47d62c63f830dc7a6851a0b1f33ae4bb2f507fb6cffec4011eaccd55b53f56c",
+   "signature_hex": "21122a84e0b5fca4052f5b1235c80a537878b38f3142356b2c2384ebad4668b7e40bc836dac0f71076f9abe3a53f9c03c1ceeeddb658d0030494ace586687405",
+   "expected": false
+  },
+  {
+   "id": "speccheck-6",
+   "op": "verify",
+   "note": "ed25519-speccheck case 6 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "442aad9f089ad9e14647b1ef9099a1ff4798d78589e66f28eca69c11f582a623",
+   "message_hex": "85e241a07d148b41e47d62c63f830dc7a6851a0b1f33ae4bb2f507fb6cffec40",
+   "signature_hex": "e96f66be976d82e60150baecff9906684aebb1ef181f67a7189ac78ea23b6c0e547f7690a0e2ddcd04d87dbc3490dc19b3b3052f7ff0538cb68afb369ba3a514",
+   "expected": false
+  },
+  {
+   "id": "speccheck-7",
+   "op": "verify",
+   "note": "ed25519-speccheck case 7 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "442aad9f089ad9e14647b1ef9099a1ff4798d78589e66f28eca69c11f582a623",
+   "message_hex": "85e241a07d148b41e47d62c63f830dc7a6851a0b1f33ae4bb2f507fb6cffec40",
+   "signature_hex": "8ce5b96c8f26d0ab6c47958c9e68b937104cd36e13c33566acd2fe8d38aa19427e71f98a473474f2f13f06f97c20d58cc3f54b8bd0d272f42b695dd7e89a8c22",
+   "expected": false
+  },
+  {
+   "id": "speccheck-8",
+   "op": "verify",
+   "note": "ed25519-speccheck case 8 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "f7badec5b8abeaf699583992219b7b223f1df3fbbea919844e3f7c554a43dd43",
+   "message_hex": "9bedc267423725d473888631ebf45988bad3db83851ee85c85e241a07d148b41",
+   "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff03be9678ac102edcd92b0210bb34d7428d12ffc5df5f37e359941266a4e35f0f",
+   "expected": false
+  },
+  {
+   "id": "speccheck-9",
+   "op": "verify",
+   "note": "ed25519-speccheck case 9 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "f7badec5b8abeaf699583992219b7b223f1df3fbbea919844e3f7c554a43dd43",
+   "message_hex": "9bedc267423725d473888631ebf45988bad3db83851ee85c85e241a07d148b41",
+   "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffca8c5b64cd208982aa38d4936621a4775aa233aa0505711d8fdcfdaa943d4908",
+   "expected": false
+  },
+  {
+   "id": "speccheck-10",
+   "op": "verify",
+   "note": "ed25519-speccheck case 10 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "message_hex": "e96b7021eb39c1a163b6da4e3093dcd3f21387da4cc4572be588fafae23c155b",
+   "signature_hex": "a9d55260f765261eb9b84e106f665e00b867287a761990d7135963ee0a7d59dca5bb704786be79fc476f91d3f3f89b03984d8068dcf1bb7dfc6637b45450ac04",
+   "expected": "key-rejected"
+  },
+  {
+   "id": "speccheck-11",
+   "op": "verify",
+   "note": "ed25519-speccheck case 11 (Chalkias, Garillot, Nikolaenko 2020)",
+   "public_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "message_hex": "39a591f5321bbe07fd5a23dc2f39d025d74526615746727ceefd6e82ae65c06f",
+   "signature_hex": "a9d55260f765261eb9b84e106f665e00b867287a761990d7135963ee0a7d59dca5bb704786be79fc476f91d3f3f89b03984d8068dcf1bb7dfc6637b45450ac04",
+   "expected": "key-rejected"
+  }
+ ]
+}

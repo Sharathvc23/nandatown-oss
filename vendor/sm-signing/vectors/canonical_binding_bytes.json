@@ -1,0 +1,219 @@
+{
+ "format": "sm-signing-vectors/1",
+ "kind": "canonical-binding-bytes",
+ "description": "canonical_binding_bytes (SPEC \u00a75.2, \u00a78.3): 'canonical' is the exact ASCII output, or null when the input is outside the serializer's domain and must be rejected.",
+ "cases": [
+  {
+   "id": "ok-sorted-members",
+   "input": {
+    "b": [
+     2,
+     "x"
+    ],
+    "a": {
+     "z": 1,
+     "y": "q\"\\/"
+    },
+    "A": "~ !"
+   },
+   "canonical": "{\"A\":\"~ !\",\"a\":{\"y\":\"q\\\"\\\\/\",\"z\":1},\"b\":[2,\"x\"]}"
+  },
+  {
+   "id": "ok-empty-object",
+   "input": {},
+   "canonical": "{}"
+  },
+  {
+   "id": "ok-integral-float",
+   "input": {
+    "v": 1.0,
+    "w": -0.0
+   },
+   "canonical": "{\"v\":1,\"w\":0}"
+  },
+  {
+   "id": "ok-safe-integer-bounds",
+   "input": {
+    "max": 9007199254740991,
+    "min": -9007199254740991
+   },
+   "canonical": "{\"max\":9007199254740991,\"min\":-9007199254740991}"
+  },
+  {
+   "id": "ok-nested-arrays",
+   "input": {
+    "a": [
+     [],
+     [
+      []
+     ],
+     [
+      1,
+      [
+       2,
+       [
+        3
+       ]
+      ]
+     ]
+    ]
+   },
+   "canonical": "{\"a\":[[],[[]],[1,[2,[3]]]]}"
+  },
+  {
+   "id": "ok-upper-before-lower",
+   "input": {
+    "a": 1,
+    "B": 2,
+    "_": 3,
+    "0": 4
+   },
+   "canonical": "{\"0\":4,\"B\":2,\"_\":3,\"a\":1}"
+  },
+  {
+   "id": "reject-non-integral-float",
+   "input": {
+    "a": 1.5
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-null",
+   "input": {
+    "a": null
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-boolean",
+   "input": {
+    "a": true
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-non-ascii",
+   "input": {
+    "a": "\u00e9"
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-control-character",
+   "input": {
+    "a": "line\nbreak"
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-delete-character",
+   "input": {
+    "a": "\u007f"
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-non-ascii-name",
+   "input": {
+    "\u00e9": "a"
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-integer-too-large",
+   "input": {
+    "a": 9007199254740992
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-integral-float-too-large",
+   "input": {
+    "a": 9007199254740992.0
+   },
+   "canonical": null
+  },
+  {
+   "id": "reject-not-an-object",
+   "input": [
+    1,
+    2
+   ],
+   "canonical": null
+  },
+  {
+   "id": "reject-string-top-level",
+   "input": "a",
+   "canonical": null
+  },
+  {
+   "id": "reject-too-deep",
+   "input": {
+    "a": [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   []
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   },
+   "canonical": null
+  }
+ ]
+}
