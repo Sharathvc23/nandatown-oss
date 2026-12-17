@@ -141,7 +141,7 @@ check_native_evidence_hooks() {
       in_block && /^[[:space:]]*$/ { in_block = 0 }
       in_block { print }
     ' "$root/server/Cargo.toml")"
-    for key in nanda-task-evidence nanda-evidence-signing nanda-locp; do
+    for key in nanda-task-evidence nanda-evidence-signing nanda-locp nanda-delegation; do
       if ! grep -qE "^$key[[:space:]]*=" <<< "$block"; then
         problem "server/Cargo.toml: $key is missing from the Nandatown production dependency block"
       fi
@@ -152,6 +152,10 @@ check_native_evidence_hooks() {
 }
 
 check_action_hooks() {
+  require_hook 'server/src/mcp/handlers/gateway.rs' 'handle_bound_request' 'authenticated holder context dispatch'
+  require_hook 'server/src/mcp/handlers/gateway.rs' 'token_digest: nanda_action_gate::digest' 'native bearer hash binding'
+  require_hook 'mcp-gateway/src/protocol.rs' 'http: access.holder_http.cloned' 'holder context admission binding'
+  require_hook 'mcp-gateway/src/permissions.rs' 'pub holder_http: Option' 'per-request holder context'
   require_hook 'server/src/state.rs' 'crate::nanda::actions::from_env' 'native action gate installation'
   require_hook 'mcp-gateway/src/state.rs' 'pub action_gate: Option<Arc<dyn nanda_action_gate::Gate>>' 'native action gate state'
   require_hook 'mcp-gateway/src/protocol.rs' 'gate.admit\(&call\).await' 'action claim before dispatch'

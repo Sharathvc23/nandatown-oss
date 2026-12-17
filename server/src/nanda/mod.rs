@@ -1,6 +1,7 @@
 //! Optional NANDA features in the existing control-plane process.
 
 pub mod actions;
+pub mod delegation;
 pub mod locp;
 
 use axum::Router;
@@ -20,7 +21,7 @@ pub fn mount(state: &AppState) -> Router<AppState> {
         ),
     };
     match actions::from_env(state.db.clone(), state.config.flow_timeout_secs as i64) {
-        Some(gate) => evidence.merge(actions::router(state, gate)),
+        Some(gate) => evidence.merge(with_action_gate(state, gate)),
         None => evidence,
     }
 }
@@ -33,4 +34,13 @@ pub fn mount(state: &AppState) -> Router<AppState> {
 /// without modifying the process environment.
 pub fn with_operator_bindings(state: &AppState, bindings: OperatorBindings) -> Router<AppState> {
     crate::agent_state::nanda_bridge::router(state, Ok(bindings))
+}
+
+/// Trusted application assembly, still using native user/state-token middleware.
+pub fn with_action_gate(
+    state: &AppState,
+    gate: std::sync::Arc<actions::NativeGate>,
+) -> Router<AppState> {
+    actions::router(state, gate.clone())
+        .merge(crate::agent_state::nanda_bridge::broker_router(state, gate))
 }

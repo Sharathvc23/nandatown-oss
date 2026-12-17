@@ -178,7 +178,7 @@ impl NativeGate {
         &self,
         owner: Uuid,
         expected: Option<u64>,
-        call: Option<&Call>,
+        call: Option<(&Call, Uuid)>,
         f: impl FnOnce(&mut Owner, &Settings, &dyn Signer) -> Checked<T>,
     ) -> Checked<T> {
         let (settings, signer) = self.configuration()?;
@@ -195,14 +195,22 @@ impl NativeGate {
         .await
         .map_err(|_| "action_store_unavailable")?;
         let (revision, sealed) = row.ok_or("action_owner_not_initialized")?;
-        if let Some(call) = call {
-            let flow = call.flow.as_deref().ok_or("verified_flow_required")?;
-            let live:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM flows f WHERE f.flow_id=$1 AND f.user_id=$2 AND f.status='running' AND f.created_at > now()-make_interval(secs=>$4) AND EXISTS(SELECT 1 FROM flow_participants p WHERE p.flow_id=f.flow_id AND p.agent_id=$3))")
-                .bind(flow).bind(call.owner).bind(call.agent).bind(self.flow_timeout_secs as f64)
-                .fetch_one(&mut *tx).await.map_err(|_|"native_flow_unavailable")?;
-            need(live, "native_flow_unavailable")?;
-        }
         let mut state = self.decode(owner, revision, &sealed)?;
+        if let Some((call, operation)) = call {
+            let flow = call.flow.as_deref().ok_or("verified_flow_required")?;
+            let mut agents = nanda_delegation::Registry::agents_for_claim(
+                &state,
+                operation,
+                chrono::Utc::now().timestamp(),
+            )?;
+            if !agents.contains(&call.agent) {
+                agents.push(call.agent);
+                agents.sort();
+            }
+            let live:Vec<Uuid>=sqlx::query_scalar("SELECT a.id FROM agents a JOIN flow_participants fp ON fp.agent_id=a.id JOIN flows f ON f.flow_id=fp.flow_id WHERE a.id=ANY($1) AND a.owner_id=$2 AND a.deleted_at IS NULL AND f.flow_id=$3 AND f.user_id=$2 AND f.status='running' AND f.created_at>now()-make_interval(secs=>$4) ORDER BY a.id FOR SHARE OF a,fp,f")
+                .bind(&agents).bind(call.owner).bind(flow).bind(self.flow_timeout_secs as f64).fetch_all(&mut *tx).await.map_err(|_|"native_flow_unavailable")?;
+            need(live.len() == agents.len(), "native_lineage_unavailable")?;
+        }
         need(
             expected.is_none_or(|v| v == state.revision),
             "action_version_conflict",
@@ -290,24 +298,29 @@ impl Gate for NativeGate {
         let meta = serde_json::to_value(&metadata).map_err(|_| "action_metadata")?;
         let id = metadata.operation_id;
         let result = self
-            .mutate_checked(call.owner, None, Some(&call), |state, settings, signer| {
-                let op = state.operations.get(&id).ok_or("operation_missing")?;
-                let p = state.policies.get(&op.policy_id).ok_or("policy_missing")?;
-                need(
-                    settings
-                        .binding(call.connector, &call.tool)
-                        .is_some_and(|b| b.profile == p.profile),
-                    "provider_pin_changed",
-                )?;
-                state.claim(
-                    signer,
-                    &call,
-                    id,
-                    &meta,
-                    &self.guards,
-                    chrono::Utc::now().timestamp(),
-                )
-            })
+            .mutate_checked(
+                call.owner,
+                None,
+                Some((&call, id)),
+                |state, settings, signer| {
+                    let op = state.operations.get(&id).ok_or("operation_missing")?;
+                    let p = state.policies.get(&op.policy_id).ok_or("policy_missing")?;
+                    need(
+                        settings
+                            .binding(call.connector, &call.tool)
+                            .is_some_and(|b| b.profile == p.profile),
+                        "provider_pin_changed",
+                    )?;
+                    state.claim(
+                        signer,
+                        &call,
+                        id,
+                        &meta,
+                        &self.guards,
+                        chrono::Utc::now().timestamp(),
+                    )
+                },
+            )
             .await;
         match result {
             Ok(Some(arguments)) => {
@@ -389,12 +402,15 @@ pub fn from_env(db: PgPool, flow_timeout_secs: i64) -> Option<Arc<NativeGate>> {
         db,
         settings,
         signer,
-        guards: vec![Arc::new(nanda_locp::native::LocpGuard)],
+        guards: vec![
+            Arc::new(nanda_locp::native::LocpGuard),
+            Arc::new(nanda_delegation::DelegationGuard),
+        ],
         flow_timeout_secs,
     }))
 }
 
-fn failure(reason: &'static str) -> Response {
+pub(crate) fn failure(reason: &'static str) -> Response {
     let status = match reason {
         "action_version_conflict" => StatusCode::PRECONDITION_FAILED,
         "action_owner_not_initialized" | "operation_missing" | "policy_missing" => {
@@ -421,6 +437,7 @@ pub fn router(state: &AppState, gate: Arc<NativeGate>) -> Router<AppState> {
         .route("/api/nanda/actions/fence", post(adopt))
         .route("/api/nanda/actions/recovery", post(recovery))
         .merge(super::locp::routes())
+        .merge(super::delegation::routes())
         .layer(Extension(gate))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn_with_state(

@@ -79,6 +79,23 @@ pub struct Call {
     pub flow: Option<String>,
     pub tool: String,
     pub arguments: Value,
+    pub http: Option<HttpContext>,
+}
+
+/// Trusted native entry-point context, never deserialized from offered data.
+/// This version binds canonical JSON request semantics, not raw wire spacing.
+#[derive(Clone)]
+pub struct HttpContext {
+    pub method: String,
+    pub path: String,
+    pub body_digest: String,
+    pub token_digest: String,
+    pub proof: Option<String>,
+}
+impl std::fmt::Debug for HttpContext {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("HttpContext { .. }")
+    }
 }
 
 /// A fresh claim is a one-use in-process capability, deliberately not Clone or

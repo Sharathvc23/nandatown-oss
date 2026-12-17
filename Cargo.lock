@@ -5926,6 +5926,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanda-delegation"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "hex",
+ "nanda-action-gate",
+ "ring",
+ "serde",
+ "serde_json",
+ "sm-signing",
+ "uuid",
+]
+
+[[package]]
 name = "nanda-evidence-signing"
 version = "0.1.0"
 dependencies = [
@@ -6546,6 +6560,7 @@ name = "nasiko-server"
 version = "0.1.0"
 dependencies = [
  "nanda-action-gate",
+ "nanda-delegation",
  "nanda-locp",
  "sm-signing",
  "nanda-evidence-signing",

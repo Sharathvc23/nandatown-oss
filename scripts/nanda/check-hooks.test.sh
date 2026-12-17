@@ -23,10 +23,13 @@ fixture() {
   cp "$repo/server/src/agent_state/mod.rs" "$dir/server/src/agent_state/mod.rs"
   cp "$repo/server/src/agent_state/repo.rs" "$dir/server/src/agent_state/repo.rs"
   cp "$repo/server/src/state.rs" "$dir/server/src/state.rs"
+  mkdir -p "$dir/server/src/mcp/handlers"
+  cp "$repo/server/src/mcp/handlers/gateway.rs" "$dir/server/src/mcp/handlers/gateway.rs"
   mkdir -p "$dir/mcp-gateway/src/provider"
   cp "$repo/mcp-gateway/Cargo.toml" "$dir/mcp-gateway/Cargo.toml"
   cp "$repo/mcp-gateway/src/state.rs" "$dir/mcp-gateway/src/state.rs"
   cp "$repo/mcp-gateway/src/protocol.rs" "$dir/mcp-gateway/src/protocol.rs"
+  cp "$repo/mcp-gateway/src/permissions.rs" "$dir/mcp-gateway/src/permissions.rs"
   cp "$repo/mcp-gateway/src/provider/generic.rs" "$dir/mcp-gateway/src/provider/generic.rs"
   printf '%s\n' "$dir"
 }
@@ -85,7 +88,7 @@ upstream_view() {
 
 expect_pass "this repository" "$repo"
 
-for entry in 'server/src/state.rs|crate::nanda::actions::from_env|native action gate installation' 'mcp-gateway/src/protocol.rs|gate.admit(&call).await|action claim before dispatch' 'mcp-gateway/src/protocol.rs|gate.retain(permit,|action response retention' 'mcp-gateway/src/provider/generic.rs|retry(reqwest::retry::never())|protected transport retry refusal'; do
+for entry in 'server/src/mcp/handlers/gateway.rs|token_digest: nanda_action_gate::digest|native bearer hash binding' 'mcp-gateway/src/protocol.rs|http: access.holder_http.cloned|holder context admission binding' 'mcp-gateway/src/permissions.rs|pub holder_http: Option|per-request holder context' 'server/src/state.rs|crate::nanda::actions::from_env|native action gate installation' 'mcp-gateway/src/protocol.rs|gate.admit(&call).await|action claim before dispatch' 'mcp-gateway/src/protocol.rs|gate.retain(permit,|action response retention' 'mcp-gateway/src/provider/generic.rs|retry(reqwest::retry::never())|protected transport retry refusal'; do
   file="${entry%%|*}"; rest="${entry#*|}"; line="${rest%%|*}"; reason="${rest#*|}"
   dir="$(fixture "action-${failures}-${reason// /-}")"
   drop_line "$dir/$file" "$line"

@@ -13,7 +13,7 @@
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{OriginalUri, Path, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
@@ -62,6 +62,7 @@ use crate::state::AppState;
 )]
 pub async fn mcp_gateway(
     State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
@@ -73,7 +74,39 @@ pub async fn mcp_gateway(
         )
             .into_response();
     };
-    dispatch(&state, token, &headers, body).await
+    let holder_http = match headers.get("nanda-holder-proof") {
+        None => None,
+        Some(value) => {
+            let proof = match value.to_str() {
+                Ok(s) if s.len() <= 8192 => s.to_owned(),
+                _ => {
+                    return (StatusCode::BAD_REQUEST, "invalid holder proof header").into_response();
+                }
+            };
+            let encoded = match nanda_action_gate::canonical(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        "unsupported canonical holder request",
+                    )
+                        .into_response();
+                }
+            };
+            Some(nanda_action_gate::HttpContext {
+                method: "POST".into(),
+                path: uri
+                    .path_and_query()
+                    .map(|v| v.as_str())
+                    .unwrap_or(uri.path())
+                    .into(),
+                body_digest: nanda_action_gate::digest(&encoded),
+                token_digest: nanda_action_gate::digest(token.as_bytes()),
+                proof: Some(proof),
+            })
+        }
+    };
+    dispatch(&state, token, &headers, body, holder_http).await
 }
 
 /// URL-credential form of [`mcp_gateway`] — `POST /api/mcp/s/{token}`.
@@ -144,14 +177,20 @@ pub async fn mcp_gateway_via_url(
     if token.trim().is_empty() {
         return (StatusCode::UNAUTHORIZED, "empty gateway token").into_response();
     }
-    dispatch(&state, token.trim(), &headers, body).await
+    dispatch(&state, token.trim(), &headers, body, None).await
 }
 
 /// Shared body of both entry points: everything after the credential has been
 /// located. Keeping this single means the two forms cannot drift into different
 /// authorization behaviour — the URL form is a transport detail, not a weaker
 /// door.
-async fn dispatch(state: &AppState, token: &str, headers: &HeaderMap, body: Value) -> Response {
+async fn dispatch(
+    state: &AppState,
+    token: &str,
+    headers: &HeaderMap,
+    body: Value,
+    holder_http: Option<nanda_action_gate::HttpContext>,
+) -> Response {
     // `method` must be known before the protocol-version check below, because
     // the check is gated on it: streamable-http clients (openai-agents,
     // pydantic-ai, Claude Code) open a session with a method this gateway
@@ -432,14 +471,17 @@ async fn dispatch(state: &AppState, token: &str, headers: &HeaderMap, body: Valu
         span
     });
 
-    let request = protocol::handle_request(
+    let request = protocol::handle_bound_request(
         &state.mcp,
         user_id,
         agent_id,
         &body,
-        traceparent,
-        verified_flow_id.as_deref(),
-        session_mode,
+        protocol::RequestContext {
+            traceparent,
+            verified_flow_id: verified_flow_id.as_deref(),
+            session_mode,
+            holder_http: holder_http.as_ref(),
+        },
     );
     let result = match &tool_span {
         Some(span) => {

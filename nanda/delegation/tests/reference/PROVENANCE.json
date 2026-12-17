@@ -1,0 +1,17 @@
+{
+  "recorded_on": "2026-12-17",
+  "Town": "fb9603c39e634c8d5981470d6024c197264aa593",
+  "ACT": "114cb711f10c465ab7953c50d552cf021c46ba61",
+  "ARP": "b8fcc0e8def2aaf81e1c29286681a081e3b0b9d7",
+  "command": "python3 generate_delegation_reference.py (external recorder)",
+  "reference_sha256": "116206974af30687be9eb83ee0402614dc93345d3e5e13b0ed800062c398dc52",
+  "generator_sha256": "fb1306c3a34bb445f7d4094d83b19f403ce5f3fa17dfb3807a6ee3673afdf5c4",
+  "source_files_sha256": {
+    "gate/town_gate/delegation.py": "14a4712df40ab6e64a92c290180d2bf3439553280cb0cc597dec357bd20d9a6a",
+    "gate/town_gate/broker.py": "4c575a35b360692c798dfe1b9baf7383e2276a67bb128ca8d3464ec5e4b9bd11",
+    "sm_arp/identity.py": "c6deab023634a0b22f72b13fd24b0fca0df5d22d6ecad9a9d713e3431510fa10"
+  },
+  "fixture_keys": "Intentionally public deterministic seeds 3 and 21..29; provider ES256 test keys generated only in memory. No operational credentials.",
+  "profile_boundary": "Original Town request_proof is recorded unchanged. Native objects use new nanda.* domains, native IDs and canonical-JSON HTTP semantics; not relabelled original signatures or a whole-engine port.",
+  "license_packaging": "Original notices retained, trailing blank lines normalized."
+}

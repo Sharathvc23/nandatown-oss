@@ -139,6 +139,8 @@ pub struct EffectiveAccess<'a> {
     pub perms: &'a PermissionContext,
     pub entitlement: &'a UserEntitlement,
     pub mode: Option<&'a ModeLimits>,
+    /// Set only by the native authenticated HTTP entry point.
+    pub holder_http: Option<&'a nanda_action_gate::HttpContext>,
 }
 
 /// Shared by [`EffectiveAccess::unrestricted`] so it can hand out a reference.
@@ -150,12 +152,20 @@ impl<'a> EffectiveAccess<'a> {
             perms,
             entitlement,
             mode: None,
+            holder_http: None,
         }
     }
 
     /// Hold every decision to a harness session's mode as well.
     pub fn with_mode(self, mode: Option<&'a ModeLimits>) -> Self {
         Self { mode, ..self }
+    }
+
+    pub fn with_holder_http(self, holder_http: Option<&'a nanda_action_gate::HttpContext>) -> Self {
+        Self {
+            holder_http,
+            ..self
+        }
     }
 
     /// Why the tool is denied, for the caller: the mode's reason when the mode refuses it, else

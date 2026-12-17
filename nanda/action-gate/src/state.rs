@@ -119,6 +119,28 @@ pub trait Guard: Send + Sync {
         metadata: &Value,
         now: i64,
     ) -> Result<()>;
+    fn claim_bound(
+        &self,
+        owner: &mut Owner,
+        policy: &Policy,
+        operation: &Operation,
+        metadata: &Value,
+        _call: &crate::Call,
+        now: i64,
+    ) -> Result<()> {
+        self.claim(owner, policy, operation, metadata, now)
+    }
+    fn replay(
+        &self,
+        _owner: &Owner,
+        _policy: &Policy,
+        _operation: &Operation,
+        _metadata: &Value,
+        _call: &crate::Call,
+        _now: i64,
+    ) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl Owner {
@@ -397,6 +419,13 @@ impl Owner {
             "request_substitution",
         )?;
         if op.state != "prepared" {
+            for name in &p.terms.required_checks {
+                let guard = guards
+                    .iter()
+                    .find(|g| g.name() == name)
+                    .ok_or("required_guard_unavailable")?;
+                guard.replay(self, &p, &op, metadata, call, now)?;
+            }
             return Ok(None);
         }
         need(
@@ -419,7 +448,7 @@ impl Owner {
                 .iter()
                 .find(|g| g.name() == name)
                 .ok_or("required_guard_unavailable")?;
-            guard.claim(self, &p, &op, metadata, now)?;
+            guard.claim_bound(self, &p, &op, metadata, call, now)?;
         }
         let mut params = json!({"format":PROFILE,"occurrence_key":op.occurrence_key,
             "request_digest":op.request_digest,"profile_digest":p.profile.profile_digest,"agent_id":call.agent,
@@ -431,6 +460,13 @@ impl Owner {
             .and_then(|op| op.constraints.get("locp_evidence"))
         {
             params["stellarminds.ai.evidence"] = reference.clone();
+        }
+        if let Some(reference) = self
+            .operations
+            .get(&id)
+            .and_then(|op| op.constraints.get("delegation_evidence"))
+        {
+            params["nanda.delegation"] = reference.clone();
         }
         self.decision(signer, id, op.policy_id, "authorized", params, now)?;
         self.spent += 1;

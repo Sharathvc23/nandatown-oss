@@ -1,0 +1,93 @@
+{
+  "format": "nanda.delegation-reference/1",
+  "native_delegation": {
+    "body": {
+      "format": "nanda.agent-delegation/1",
+      "owner_id": "00000000-0000-4000-8000-000000000001",
+      "tenant_id": "00000000-0000-4000-8000-000000000002",
+      "parent_policy_id": "00000000-0000-4000-8000-000000000064",
+      "parent_agent_id": "00000000-0000-4000-8000-000000000004",
+      "parent_key_revision": 1,
+      "parent_epoch": 1,
+      "parent_policy_revision": 1,
+      "child_policy_id": "00000000-0000-4000-8000-0000000000c8",
+      "child_job_id": "00000000-0000-4000-8000-0000000004b0",
+      "child_agent_id": "00000000-0000-4000-8000-000000000005",
+      "child_key_revision": 1,
+      "flow_id": "ffffffffffffffffffffffffffffffff",
+      "scope": {
+        "resources": [
+          "slot-a"
+        ],
+        "actions": [
+          "reservation:create"
+        ]
+      },
+      "task": {
+        "title": "Reserve one fixture slot",
+        "reservation_request": {
+          "resource": "slot-a",
+          "quantity": 1
+        }
+      },
+      "issued_at": 1800000000,
+      "expires_at": 1800000600,
+      "recovery_generation": 1,
+      "nonce": "000000000000400080000000000000c8"
+    },
+    "signature": "7GBwALZi78CTd01gtFouv0szk8WBqp5HuDajBRKB3vzX-O_wofyMw1ru7RPv1e2B0Cu9xVMAdDONEca8IJzdCg"
+  },
+  "native_parent_public": "d54207da194977dcf46adbfec2bc2e75b52d5a8a42184fedfdc00024f0e3e8da",
+  "native_child_public": "511c34a1a2cb521df16bb246b8de8e7997ce235c7e76b22a3d7503a24819dd8a",
+  "native_operation_id": "2ea7c36f-06c3-8798-b0cb-111e3543810c",
+  "native_request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "fixture__reserve",
+      "arguments": {
+        "resource": "slot-a",
+        "quantity": 1,
+        "_nanda_action": {
+          "operation_id": "2ea7c36f-06c3-8798-b0cb-111e3543810c"
+        }
+      }
+    }
+  },
+  "native_proof": "eyJhZ2VudF9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNSIsImF0aCI6IjJkZmEyMmQwYTQyZjMxNDJmNTI0MDE2NTkzMmFiMTNhOGQ4NTEzZDdkZTQzNTU0ODkxMDAwZDAwMDJmMTJiNWQiLCJib2R5X3NoYTI1NiI6IjI3ZTgyMWIxNmM5MmY5MjgxNzM3OGE3YzU5ODc1ZDg4MGY5ZjU5MjNlNjM3ZDUyMjA5Mjk2NGMxOGNhMWZjMDAiLCJleGVjdXRvcl9lcG9jaCI6MSwiZmxvd19pZCI6ImZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmIiwiZm9ybWF0IjoibmFuZGEucmVxdWVzdC1wcm9vZi8xIiwiaHRtIjoiUE9TVCIsImh0dSI6Ii9hcGkvbWNwIiwiaWF0IjoxODAwMDAwMDAwLCJqdGkiOiJmaXh0dXJlLWp0aS0wMDAwMDEiLCJrZXlfcmV2aXNpb24iOjEsIm93bmVyX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwicG9saWN5X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMGM4IiwicmVjb3ZlcnlfZ2VuZXJhdGlvbiI6MSwidGVuYW50X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIn0.mZ7gPon_sj_4Wk-EOC1kq-ko4r6YjW8upxZGrTpJYJzkwmsvDMO4R8tlZvSn-GhKxU3p9wmzA1VQ4mfofvH4Ag",
+  "native_proof_payload": {
+    "format": "nanda.request-proof/1",
+    "owner_id": "00000000-0000-4000-8000-000000000001",
+    "tenant_id": "00000000-0000-4000-8000-000000000002",
+    "agent_id": "00000000-0000-4000-8000-000000000005",
+    "policy_id": "00000000-0000-4000-8000-0000000000c8",
+    "flow_id": "ffffffffffffffffffffffffffffffff",
+    "key_revision": 1,
+    "executor_epoch": 1,
+    "recovery_generation": 1,
+    "htm": "POST",
+    "htu": "/api/mcp",
+    "body_sha256": "27e821b16c92f92817378a7c59875d880f9f5923e637d522092964c18ca1fc00",
+    "ath": "2dfa22d0a42f3142f5240165932ab13a8d8513d7de43554891000d0002f12b5d",
+    "iat": 1800000000,
+    "jti": "fixture-jti-000001"
+  },
+  "legacy_town_proof": "eyJhdGgiOiIyZGZhMjJkMGE0MmYzMTQyZjUyNDAxNjU5MzJhYjEzYThkODUxM2Q3ZGU0MzU1NDg5MTAwMGQwMDAyZjEyYjVkIiwiYm9keV9zaGEyNTYiOiI2MGZjODFmMTZmYTkwMTY3YWZlZmZjZjhiZjRmMjBhNzIwMzk1ZDI0MGMxMmQxMTBkYjIxMjI5MjI2MzY5YjgwIiwiZXhlY3V0b3JfaWQiOiJmaXh0dXJlLXBhcmVudCIsImZvcm1hdCI6InRvd25zLnJlcXVlc3QtcHJvb2YvMSIsImh0bSI6IlBPU1QiLCJodHUiOiIvdjEvZWZmZWN0cy9wcmVwYXJlIiwiaWF0IjoxODAwMDAwMDAwLCJqb2JfaWQiOiJmaXh0dXJlLWpvYiIsImp0aSI6ImZpeHR1cmUtanRpLTAwMDAwMSIsIm93bmVyX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwidGVuYW50X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIiwidG93biI6ImZpeHR1cmUtdG93biJ9.Cf0_9hwKkPRWdslY7Lq-51-hw43qJR20PwWkA3p7iDGSORvTnX2ar4CflzH3-AIx6x8Fx7opG0XBe5hqhDyJDA",
+  "legacy_town_payload": {
+    "ath": "2dfa22d0a42f3142f5240165932ab13a8d8513d7de43554891000d0002f12b5d",
+    "body_sha256": "60fc81f16fa90167afeffcf8bf4f20a720395d240c12d110db21229226369b80",
+    "executor_id": "fixture-parent",
+    "format": "towns.request-proof/1",
+    "htm": "POST",
+    "htu": "/v1/effects/prepare",
+    "iat": 1800000000,
+    "job_id": "fixture-job",
+    "jti": "fixture-jti-000001",
+    "owner_id": "00000000-0000-4000-8000-000000000001",
+    "tenant_id": "00000000-0000-4000-8000-000000000002",
+    "town": "fixture-town"
+  },
+  "legacy_signature": "Cf0_9hwKkPRWdslY7Lq-51-hw43qJR20PwWkA3p7iDGSORvTnX2ar4CflzH3-AIx6x8Fx7opG0XBe5hqhDyJDA",
+  "legacy_parent_did": "did:key:z6MktojHN9D8obak7C9wjpTzCRrdE5zC6cxt5ANUFnQskgbs"
+}

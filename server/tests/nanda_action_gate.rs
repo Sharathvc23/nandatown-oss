@@ -14,7 +14,7 @@ use nanda_action_gate::{
     provider::{Key, Profile},
     state::{Owner, Terms},
 };
-use nasiko_server::nanda::actions::{self, Binding, NativeGate, Settings};
+use nasiko_server::nanda::actions::{Binding, NativeGate, Settings};
 use ring::{
     rand::SystemRandom,
     signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair},
@@ -371,7 +371,7 @@ impl Fixture {
         state.mcp.endpoint_refresher = refresher.clone();
         let app = Router::new()
             .nest("/api", nasiko_server::mcp::agent_gateway_router(1_048_576))
-            .merge(actions::router(&state, gate.clone()))
+            .merge(nasiko_server::nanda::with_action_gate(&state, gate.clone()))
             .with_state(state);
         let (url, app_task) = serve(app).await;
         let now = chrono::Utc::now().timestamp();
@@ -755,6 +755,426 @@ async fn native_locp_exact_facts_nonce_and_allowance_roll_back_with_failed_journ
         .await;
     assert_eq!(status, StatusCode::OK);
     assert!(f.call(next, 6).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    f.server.cleanup().await;
+}
+
+struct DelegatedPeer {
+    id: Uuid,
+    gateway: String,
+    state: String,
+    signer: Arc<dyn sm_signing::Signer>,
+}
+impl Fixture {
+    async fn delegation(&self, path: &str, body: Value) -> (StatusCode, Value) {
+        let response = common::as_superuser(
+            self.server
+                .client
+                .post(format!("{}/api/nanda/delegation{path}", self.url)),
+            &self.owner.to_string(),
+            "admin",
+        )
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+        let status = response.status();
+        (status, response.json().await.unwrap())
+    }
+    async fn pin(&self, agent: Uuid, signer: &dyn sm_signing::Signer) {
+        let held = self.held().await;
+        let (status,result)=self.delegation("/holder",json!({"expected_revision":held.revision,"agent_id":agent,"public_key":hex::encode(signer.public_key_bytes()),"expires_at":held.expires_at})).await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+    }
+    async fn peer(&self, name: &str, seed: u8) -> DelegatedPeer {
+        let id:Uuid=sqlx::query_scalar("INSERT INTO agents(name,owner_id,image,status) VALUES($1,$2,'fixture:none','running') RETURNING id").bind(name).bind(self.owner).fetch_one(&self.server.db).await.unwrap();
+        sqlx::query("INSERT INTO flow_participants(flow_id,agent_id) VALUES($1,$2)")
+            .bind(&self.terms.flow_id)
+            .bind(id)
+            .execute(&self.server.db)
+            .await
+            .unwrap();
+        let response = common::as_superuser(
+            self.server.client.put(self.server.url(&format!(
+                "/api/mcp/agents/{id}/connectors/{}",
+                self.connector
+            ))),
+            &self.owner.to_string(),
+            "admin",
+        )
+        .json(&json!({"enabled":true}))
+        .send()
+        .await
+        .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let signer: Arc<dyn sm_signing::Signer> =
+            Arc::from(sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[seed; 32]).unwrap());
+        self.pin(id, signer.as_ref()).await;
+        DelegatedPeer {
+            id,
+            gateway: common::mint_gateway_token(&self.server.db, id).await,
+            state: nasiko_server::agent_state::mint_state_token(&self.server.db, id)
+                .await
+                .unwrap(),
+            signer,
+        }
+    }
+    async fn propose_child(
+        &self,
+        parent_state: &str,
+        parent_signer: &dyn sm_signing::Signer,
+        peer: &DelegatedPeer,
+    ) -> nanda_delegation::Proposal {
+        let response = self
+            .server
+            .client
+            .get(format!(
+                "{}/api/nanda/agent-broker/candidates/{}",
+                self.url, self.terms.policy_id
+            ))
+            .bearer_auth(parent_state)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let offer: Value = response.json().await.unwrap();
+        assert_eq!(offer["execution_authorized"], false);
+        let candidate = offer["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["agent_id"] == peer.id.to_string())
+            .unwrap();
+        let now = chrono::Utc::now().timestamp();
+        let terms = nanda_delegation::Delegation {
+            format: nanda_delegation::DELEGATION.into(),
+            owner_id: self.owner,
+            tenant_id: self.tenant,
+            parent_policy_id: self.terms.policy_id,
+            parent_agent_id: self.terms.agent_id,
+            parent_key_revision: offer["parent_key_revision"].as_u64().unwrap(),
+            parent_epoch: offer["parent_epoch"].as_u64().unwrap(),
+            parent_policy_revision: offer["parent_policy_revision"].as_u64().unwrap(),
+            child_policy_id: Uuid::new_v4(),
+            child_job_id: Uuid::new_v4(),
+            child_agent_id: peer.id,
+            child_key_revision: candidate["holder_revision"].as_u64().unwrap(),
+            flow_id: offer["flow_id"].as_str().unwrap().into(),
+            scope: nanda_delegation::Scope {
+                resources: vec!["qualification-slot".into()],
+                actions: vec!["reservation:create".into()],
+            },
+            task: nanda_delegation::Task {
+                title: "Reserve one qualification slot".into(),
+                reservation_request: nanda_action_gate::state::Request {
+                    resource: "qualification-slot".into(),
+                    quantity: 1,
+                },
+            },
+            issued_at: now,
+            expires_at: (now + 300).min(self.held().await.expires_at),
+            recovery_generation: offer["recovery_generation"].as_u64().unwrap(),
+            nonce: Uuid::new_v4().simple().to_string(),
+        };
+        let body = serde_json::to_value(&terms).unwrap();
+        let signed = nanda_delegation::Signed {
+            signature: nanda_delegation::sign(nanda_delegation::DELEGATION, &body, parent_signer)
+                .unwrap(),
+            body,
+        };
+        let request = json!({"expected_revision":offer["owner_revision"],"delegation":signed});
+        // A different native agent cannot install another agent's signed choice.
+        let wrong = self
+            .server
+            .client
+            .post(format!("{}/api/nanda/agent-broker/propose", self.url))
+            .bearer_auth(&peer.state)
+            .json(&request)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(wrong.status(), StatusCode::BAD_REQUEST);
+        let wrong: Value = wrong.json().await.unwrap();
+        assert_eq!(wrong["code"], "delegation_native_caller");
+        // A failed proposal write leaves neither a child policy nor nonce.
+        // Retrying the same signed proposal after recovery installs one child.
+        let before = serde_json::to_value(self.held().await).unwrap();
+        sqlx::raw_sql("CREATE FUNCTION fixture_fail_action_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected journal failure'; END $$; CREATE TRIGGER fixture_action_write_failure BEFORE UPDATE ON nanda_action_owners FOR EACH ROW EXECUTE FUNCTION fixture_fail_action_write()").execute(&self.server.db).await.unwrap();
+        let failed = self
+            .server
+            .client
+            .post(format!("{}/api/nanda/agent-broker/propose", self.url))
+            .bearer_auth(parent_state)
+            .json(&request)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(failed.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(serde_json::to_value(self.held().await).unwrap(), before);
+        assert!(
+            !self
+                .held()
+                .await
+                .policies
+                .contains_key(&terms.child_policy_id)
+        );
+        assert_eq!(self.provider.calls.load(Ordering::SeqCst), 0);
+        sqlx::raw_sql("DROP TRIGGER fixture_action_write_failure ON nanda_action_owners; DROP FUNCTION fixture_fail_action_write()").execute(&self.server.db).await.unwrap();
+        let response = self
+            .server
+            .client
+            .post(format!("{}/api/nanda/agent-broker/propose", self.url))
+            .bearer_auth(parent_state)
+            .json(&request)
+            .send()
+            .await
+            .unwrap();
+        let status = response.status();
+        let value: Value = response.json().await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{value}");
+        assert_eq!(value["execution_authorized"], false);
+        serde_json::from_value(value["proposal"].clone()).unwrap()
+    }
+    async fn fence_child(&self, node: &nanda_delegation::Proposal) {
+        let held = self.held().await;
+        let p = &held.policies[&node.child_policy_id];
+        let proof:Value=self.server.client.post(self.provider.profile.endpoint.replace("/mcp","/fence")).json(&json!({"owner_id":self.owner,"tenant_id":self.tenant,"job_id":p.terms.job_id,"epoch":p.terms.executor_epoch,"retired":p.retired_epoch,"generation":held.recovery_generation})).send().await.unwrap().json().await.unwrap();
+        self.api("fence",json!({"expected_revision":self.held().await.revision,"policy_id":node.child_policy_id,"receipt":proof["receipt"],"signature":proof["signature"]})).await;
+    }
+    async fn activate_child(&self, node: &nanda_delegation::Proposal) {
+        let (status,value)=self.delegation("/activate",json!({"expected_revision":self.held().await.revision,"child_policy_id":node.child_policy_id})).await;
+        assert_eq!(status, StatusCode::OK, "{value}");
+    }
+    fn child_body(&self, node: &nanda_delegation::Proposal, rpc: i32) -> Value {
+        json!({"jsonrpc":"2.0","id":rpc,"method":"tools/call","params":{"name":format!("{}__reserve",nasiko_mcp_gateway::types::connector_prefix(self.connector)),"arguments":{"resource":"qualification-slot","quantity":1,"_nanda_action":{"operation_id":node.operation_id}}}})
+    }
+    fn child_proof(
+        &self,
+        peer: &DelegatedPeer,
+        node: &nanda_delegation::Proposal,
+        body: &Value,
+    ) -> nanda_delegation::RequestProof {
+        let terms: nanda_delegation::Delegation =
+            serde_json::from_value(node.delegation.body.clone()).unwrap();
+        nanda_delegation::RequestProof {
+            format: nanda_delegation::PROOF.into(),
+            owner_id: self.owner,
+            tenant_id: self.tenant,
+            agent_id: peer.id,
+            policy_id: node.child_policy_id,
+            flow_id: terms.flow_id,
+            key_revision: terms.child_key_revision,
+            executor_epoch: 1,
+            recovery_generation: terms.recovery_generation,
+            htm: "POST".into(),
+            htu: "/api/mcp".into(),
+            body_sha256: nanda_action_gate::digest(&nanda_action_gate::canonical(body).unwrap()),
+            ath: nanda_action_gate::digest(peer.gateway.as_bytes()),
+            iat: chrono::Utc::now().timestamp(),
+            jti: Uuid::new_v4().simple().to_string(),
+        }
+    }
+    async fn child_call(&self, peer: &DelegatedPeer, body: &Value, proof: Option<&str>) -> Value {
+        let mut request = self
+            .server
+            .client
+            .post(format!("{}/api/mcp", self.url))
+            .bearer_auth(&peer.gateway)
+            .header("traceparent", &self.trace)
+            .json(body);
+        if let Some(proof) = proof {
+            request = request.header("nanda-holder-proof", proof);
+        }
+        let response = request.send().await.unwrap();
+        let status = response.status();
+        let value: Value = response.json().await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{value}");
+        value
+    }
+}
+
+#[tokio::test]
+#[serial]
+async fn native_agent_broker_proposes_but_holder_and_owner_activation_control_the_effect() {
+    use nanda_delegation::{DelegationGuard, Registry, request_proof};
+    let f = Fixture::guarded(8, vec![Arc::new(DelegationGuard)]).await;
+    f.activate().await;
+    let parent: Arc<dyn sm_signing::Signer> =
+        Arc::from(sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[21; 32]).unwrap());
+    f.pin(f.terms.agent_id, parent.as_ref()).await;
+    let parent_state = nasiko_server::agent_state::mint_state_token(&f.server.db, f.terms.agent_id)
+        .await
+        .unwrap();
+    let mut child = f.peer("delegated-helper", 22).await;
+    let wrong_scope = f
+        .server
+        .client
+        .get(format!(
+            "{}/api/nanda/agent-broker/candidates/{}",
+            f.url, f.terms.policy_id
+        ))
+        .bearer_auth(&f.token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(wrong_scope.status(), StatusCode::UNAUTHORIZED);
+    let node = f
+        .propose_child(&parent_state, parent.as_ref(), &child)
+        .await;
+    assert_eq!(node.phase, "proposed");
+    assert!(!f.held().await.policies[&node.child_policy_id].active);
+    let (status,_)=f.delegation("/activate",json!({"expected_revision":f.held().await.revision,"child_policy_id":node.child_policy_id})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    f.fence_child(&node).await;
+    let terms: nanda_delegation::Delegation =
+        serde_json::from_value(node.delegation.body.clone()).unwrap();
+    f.api("prepare",json!({"expected_revision":f.held().await.revision,"operation_id":node.operation_id,"policy_id":node.child_policy_id,"request":terms.task.reservation_request,"expires_at":terms.expires_at})).await;
+    let body = f.child_body(&node, 10);
+    let proof = request_proof(&f.child_proof(&child, &node, &body), child.signer.as_ref()).unwrap();
+    assert!(
+        f.child_call(&child, &body, Some(&proof))
+            .await
+            .get("error")
+            .is_some()
+    );
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    // Native state credentials cannot activate the owner-controlled proposal.
+    let denied=f.server.client.post(format!("{}/api/nanda/delegation/activate",f.url)).bearer_auth(&parent_state).json(&json!({"expected_revision":f.held().await.revision,"child_policy_id":node.child_policy_id})).send().await.unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    f.activate_child(&node).await;
+    assert!(
+        f.child_call(&child, &body, None)
+            .await
+            .get("error")
+            .is_some()
+    );
+    for (field, value) in [
+        ("htm", json!("GET")),
+        ("htu", json!("/api/mcp?other=1")),
+        ("ath", json!("0".repeat(64))),
+        ("body_sha256", json!("0".repeat(64))),
+    ] {
+        let mut offered = serde_json::to_value(f.child_proof(&child, &node, &body)).unwrap();
+        offered[field] = value;
+        let offered: nanda_delegation::RequestProof = serde_json::from_value(offered).unwrap();
+        let proof = request_proof(&offered, child.signer.as_ref()).unwrap();
+        assert!(
+            f.child_call(&child, &body, Some(&proof))
+                .await
+                .get("error")
+                .is_some(),
+            "{field}"
+        );
+    }
+    // A valid old credential proof cannot be transferred to a newly minted
+    // credential for the same native agent, even during rotation grace.
+    let old_proof =
+        request_proof(&f.child_proof(&child, &node, &body), child.signer.as_ref()).unwrap();
+    child.gateway = common::mint_gateway_token(&f.server.db, child.id).await;
+    assert!(
+        f.child_call(&child, &body, Some(&old_proof))
+            .await
+            .get("error")
+            .is_some()
+    );
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    // The one-use holder JTI and ancestor budget roll back with failed storage.
+    let proof = request_proof(&f.child_proof(&child, &node, &body), child.signer.as_ref()).unwrap();
+    let before = serde_json::to_value(f.held().await).unwrap();
+    sqlx::raw_sql("CREATE FUNCTION fixture_fail_action_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected journal failure'; END $$; CREATE TRIGGER fixture_action_write_failure BEFORE UPDATE ON nanda_action_owners FOR EACH ROW EXECUTE FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    assert!(
+        f.child_call(&child, &body, Some(&proof))
+            .await
+            .get("error")
+            .is_some()
+    );
+    assert_eq!(serde_json::to_value(f.held().await).unwrap(), before);
+    assert!(Registry::read(&f.held().await).unwrap().proofs.is_empty());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    sqlx::raw_sql("DROP TRIGGER fixture_action_write_failure ON nanda_action_owners; DROP FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    assert!(
+        f.child_call(&child, &body, Some(&proof))
+            .await
+            .get("error")
+            .is_none()
+    );
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(f.provider.effects().await, 1);
+    let held = f.held().await;
+    assert_eq!(held.spent, 1);
+    assert_eq!(held.policies[&f.terms.policy_id].spent, 1);
+    let before = serde_json::to_value(&held).unwrap();
+    let replay_body = f.child_body(&node, 11);
+    let proof = request_proof(
+        &f.child_proof(&child, &node, &replay_body),
+        child.signer.as_ref(),
+    )
+    .unwrap();
+    let replay = f.child_call(&child, &replay_body, Some(&proof)).await;
+    assert_eq!(replay["result"]["structuredContent"]["may_send"], false);
+    assert_eq!(serde_json::to_value(f.held().await).unwrap(), before);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    let (status,_)=f.delegation("/withdraw",json!({"expected_revision":f.held().await.revision,"child_policy_id":node.child_policy_id})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        f.child_call(&child, &replay_body, Some(&proof))
+            .await
+            .get("error")
+            .is_some()
+    );
+    assert_eq!(f.provider.effects().await, 1);
+    f.server.cleanup().await;
+}
+
+#[tokio::test]
+#[serial]
+async fn native_sibling_claims_share_parent_limit_and_recheck_ancestor_participation() {
+    use nanda_delegation::{DelegationGuard, request_proof};
+    let mut f = Fixture::guarded(8, vec![Arc::new(DelegationGuard)]).await;
+    f.terms.max_actions = 1;
+    f.policy().await;
+    f.activate().await;
+    let parent = sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[21; 32]).unwrap();
+    f.pin(f.terms.agent_id, parent.as_ref()).await;
+    let state = nasiko_server::agent_state::mint_state_token(&f.server.db, f.terms.agent_id)
+        .await
+        .unwrap();
+    let a = f.peer("delegated-sibling-a", 22).await;
+    let b = f.peer("delegated-sibling-b", 23).await;
+    let an = f.propose_child(&state, parent.as_ref(), &a).await;
+    f.fence_child(&an).await;
+    f.activate_child(&an).await;
+    let bn = f.propose_child(&state, parent.as_ref(), &b).await;
+    f.fence_child(&bn).await;
+    f.activate_child(&bn).await;
+    let ab = f.child_body(&an, 20);
+    let bb = f.child_body(&bn, 21);
+    let ap = request_proof(&f.child_proof(&a, &an, &ab), a.signer.as_ref()).unwrap();
+    let bp = request_proof(&f.child_proof(&b, &bn, &bb), b.signer.as_ref()).unwrap();
+    let (ar, br) = tokio::join!(
+        f.child_call(&a, &ab, Some(&ap)),
+        f.child_call(&b, &bb, Some(&bp))
+    );
+    assert_ne!(ar.get("error").is_some(), br.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(f.provider.effects().await, 1);
+    assert_eq!(f.held().await.spent, 1);
+    assert_eq!(f.held().await.policies[&f.terms.policy_id].spent, 1);
+    let (winner, node) = if ar.get("error").is_none() {
+        (&a, &an)
+    } else {
+        (&b, &bn)
+    };
+    sqlx::query("DELETE FROM flow_participants WHERE flow_id=$1 AND agent_id=$2")
+        .bind(&f.terms.flow_id)
+        .bind(f.terms.agent_id)
+        .execute(&f.server.db)
+        .await
+        .unwrap();
+    let body = f.child_body(node, 22);
+    let proof = request_proof(&f.child_proof(winner, node, &body), winner.signer.as_ref()).unwrap();
+    let denied = f.child_call(winner, &body, Some(&proof)).await;
+    assert_eq!(denied["error"]["message"], "native_lineage_unavailable");
     assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
     f.server.cleanup().await;
 }

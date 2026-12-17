@@ -291,3 +291,79 @@ async fn verify_export(
             .into_response(),
     )
 }
+
+/// Reuse private native state-token and peer/agent quota middleware for broker
+/// proposals. No owner-session route or activation privilege is opened here.
+pub(crate) fn broker_router(
+    state: &AppState,
+    gate: Arc<crate::nanda::actions::NativeGate>,
+) -> Router<AppState> {
+    let limits = RateLimitStore::Redis(state.redis.clone());
+    let auth = AgentAuth::new(
+        state.db.clone(),
+        &limits,
+        state.config.agent_state_rate_limit_per_minute,
+        state.genai_metrics.agent_ready_replicas(),
+    );
+    let peer = PeerLimit::new(&limits, state.config.agent_state_rate_limit_per_minute);
+    Router::new()
+        .route("/api/nanda/agent-broker/propose", post(broker_propose))
+        .route(
+            "/api/nanda/agent-broker/candidates/{parent}",
+            get(broker_candidates),
+        )
+        .route("/api/nanda/agent-broker/proposal/{id}", get(broker_read))
+        .layer(Extension(gate))
+        .layer(DefaultBodyLimit::max(64 * 1024))
+        .layer(middleware::from_fn_with_state(auth, authenticate))
+        .layer(middleware::from_fn_with_state(peer, limit_by_peer))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrokerProposal {
+    expected_revision: u64,
+    delegation: nanda_delegation::Signed,
+}
+fn broker_failure(reason: &'static str) -> Response {
+    crate::nanda::actions::failure(reason)
+}
+
+async fn broker_propose(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(gate): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    StateJson(req): StateJson<BrokerProposal>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::delegation::agent_propose(
+        &app,
+        &gate,
+        agent,
+        req.expected_revision,
+        req.delegation,
+    )
+    .await
+    .map(Json)
+    .map_err(broker_failure)
+}
+async fn broker_candidates(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(gate): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    Path(parent): Path<Uuid>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::delegation::agent_candidates(&app, &gate, agent, parent)
+        .await
+        .map(Json)
+        .map_err(broker_failure)
+}
+async fn broker_read(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(gate): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    Path(id): Path<Uuid>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::delegation::agent_read(&app, &gate, agent, id)
+        .await
+        .map(Json)
+        .map_err(broker_failure)
+}

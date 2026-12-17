@@ -84,6 +84,8 @@ the only ones allowed in synced files, and each stays contiguous so a sync can't
 | `server/src/state.rs` | contiguous optional action-gate installation after native MCP state construction | ACT feature proposal |
 | `mcp-gateway/Cargo.toml` and `server/Cargo.toml` | Nandatown action-gate dependencies; existing signing crate is production-used | ACT feature proposal |
 | `mcp-gateway/src/state.rs` | optional action-gate trait handle, default absent | ACT feature proposal |
+| `server/src/mcp/handlers/gateway.rs` | bearer-authenticated immutable HTTP proof context and bound dispatch | Delegation feature proposal |
+| `mcp-gateway/src/permissions.rs` | optional per-request holder context | Delegation feature proposal |
 | `mcp-gateway/src/protocol.rs` | contiguous protected claim/send/retain branch after existing permission/HITL checks | ACT feature proposal |
 | `mcp-gateway/src/provider/generic.rs` | explicit protected single-send client/path, shared response parser | ACT feature proposal |
 | `ui/oss/app/src/edition.ts` | the `nandaLayer` entry in `layers` (agent tab and `lab` nav) | 2 |
@@ -117,6 +119,13 @@ that boundary. These proposed hooks extend the earlier phase-zero restriction
 on editing `server/src/state.rs` and the gateway. They require feature review;
 the default absent gate preserves the native path. Hook tests remove admission,
 retention, retry refusal and installation in turn and require failure.
+
+The optional [bounded delegation](NANDA_DELEGATION.md) extends these proposed
+hooks with a trusted per-request HTTP context from the existing bearer handler.
+The public unbound dispatcher stays available; it cannot admit delegated effects.
+The native state credential bridge exposes scoped broker proposals, while owner
+activation stays under native user authentication. No renderer/run token changes
+or second runtime are included. Hook removal tests cover the context bindings.
 
 ## The twelve layers on this platform
 

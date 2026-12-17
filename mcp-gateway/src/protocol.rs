@@ -82,6 +82,41 @@ pub async fn handle_request(
     verified_flow_id: Option<&str>,
     session_mode: Option<nasiko_types::session_mode::SessionMode>,
 ) -> Option<Value> {
+    handle_bound_request(
+        state,
+        user_id,
+        agent_id,
+        body,
+        RequestContext {
+            traceparent,
+            verified_flow_id,
+            session_mode,
+            holder_http: None,
+        },
+    )
+    .await
+}
+
+/// Native request context; legacy/internal callers retain the unbound wrapper.
+pub struct RequestContext<'a> {
+    pub traceparent: Option<&'a str>,
+    pub verified_flow_id: Option<&'a str>,
+    pub session_mode: Option<nasiko_types::session_mode::SessionMode>,
+    pub holder_http: Option<&'a nanda_action_gate::HttpContext>,
+}
+pub async fn handle_bound_request(
+    state: &McpState,
+    user_id: Uuid,
+    agent_id: Uuid,
+    body: &Value,
+    context: RequestContext<'_>,
+) -> Option<Value> {
+    let RequestContext {
+        traceparent,
+        verified_flow_id,
+        session_mode,
+        holder_http,
+    } = context;
     let method = body.get("method").and_then(|m| m.as_str()).unwrap_or("");
 
     let Some(req_id) = body.get("id").cloned() else {
@@ -130,7 +165,9 @@ pub async fn handle_request(
         }
         None => None,
     };
-    let access = EffectiveAccess::new(&perms, &entitlement).with_mode(limits.as_ref());
+    let access = EffectiveAccess::new(&perms, &entitlement)
+        .with_mode(limits.as_ref())
+        .with_holder_http(holder_http);
     let mut resolved = match session::resolve_session(state, user_id).await {
         Ok(r) => r,
         Err(e) => return Some(err(&req_id, e.json_rpc_code(), e.to_json_rpc().message)),
@@ -1697,6 +1734,7 @@ async fn call_routed_tool(
             flow: verified_flow_id.map(str::to_owned),
             tool: original.clone(),
             arguments: arguments.clone(),
+            http: access.holder_http.cloned(),
         };
         match gate.admit(&call).await {
             Err(reason) => return err(req_id, codes::TOOL_BLOCKED, reason),

@@ -62,6 +62,7 @@ fn call() -> Call {
     Call {
         owner: id(1),
         generic_transport: true,
+        http: None,
         agent: id(4),
         connector: id(5),
         endpoint: "https://provider.fixture.invalid/mcp".into(),

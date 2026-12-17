@@ -1,0 +1,17 @@
+[package]
+name = "nanda-delegation"
+description = "Bounded native child action proposals and holder-bound claims"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+base64.workspace = true
+hex.workspace = true
+nanda-action-gate.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sm-signing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+ring.workspace = true
