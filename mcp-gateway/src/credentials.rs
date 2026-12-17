@@ -543,6 +543,7 @@ mod tests {
             redis::Client::open("redis://127.0.0.1:1/").expect("lazy redis client"),
         );
         McpState {
+            action_gate: None,
             db,
             redis,
             http_client: reqwest::Client::new(),

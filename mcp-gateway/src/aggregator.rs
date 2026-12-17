@@ -326,6 +326,7 @@ mod tests {
                 .expect("lazy redis client construction must not touch the network"),
         );
         McpState {
+            action_gate: None,
             db,
             redis,
             http_client: reqwest::Client::new(),

@@ -116,6 +116,7 @@ async fn start_stub_mcp_server_ok() -> String {
 
 fn mcp_state(db: PgPool) -> McpState {
     McpState {
+        action_gate: None,
         db,
         redis: nasiko_redis::SharedRedis::new(
             redis::Client::open("redis://127.0.0.1:1/").expect("lazy redis client"),
