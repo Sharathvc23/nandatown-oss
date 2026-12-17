@@ -1,0 +1,686 @@
+{
+  "format": "nanda.action-reference/1",
+  "owner": "00000000-0000-4000-8000-000000000001",
+  "tenant": "00000000-0000-4000-8000-000000000002",
+  "job": "00000000-0000-4000-8000-000000000003",
+  "operation": "00000000-0000-4000-8000-000000000007",
+  "occurrence": "8e236cddd3de7ced804713699cc263b05061bcd89cd8bc22c6dd7333dbc4ba40",
+  "aae": [
+    {
+      "envelope": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "resource": "qualification-slot",
+            "quantity": 1
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "authorized",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "d769f9a9e22771e6e17c55b8e9ad5dd94496a401c0b3a75d123bced343f6730f6e4d8c7198ea4189192d6b0d55e0aee873df3e3129e4e59752274ac4171a4f0b"
+      },
+      "signing_b64": "eyJhY3Rpb24iOnsicGFyYW1zIjp7InF1YW50aXR5IjoxLCJyZXNvdXJjZSI6InF1YWxpZmljYXRpb24tc2xvdCJ9LCJyZXNvdXJjZSI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNyIsInZlcmIiOiJhY3QuY2xhaW0ifSwiYWdlbnRfaWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTE3VDIxOjAwOjAwWiIsIm91dGNvbWUiOiJhdXRob3JpemVkIiwicG9saWN5X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDA2IiwicHJldl9oYXNoIjpudWxsLCJwdWJrZXkiOiJlZDQ5MjhjNjI4ZDFjMmM2ZWFlOTAzMzg5MDU5OTU2MTI5NTkyNzNhNWM2M2Y5MzYzNmMxNDYxNGFjODczN2QxIn0=",
+      "hash": "65b1d48de6bed7e9e48d9f1672f4e3a0f465743eb5152e18d2bb50a526680a9e"
+    },
+    {
+      "envelope": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "unicode": "\u00e9\u96ea\ud83d\ude00\u007f",
+            "nested": {
+              "z": false,
+              "a": [
+                1,
+                -2,
+                null
+              ]
+            }
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "authorized",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "2e6ca5b3d5bbca8723c65f55bc08ea42a53de4ee3864a9bd20c174e017cb1dc319122bb282259861e086c036d7555d45cd0b38d795c1a005156ebf69534e0608"
+      },
+      "signing_b64": "eyJhY3Rpb24iOnsicGFyYW1zIjp7Im5lc3RlZCI6eyJhIjpbMSwtMixudWxsXSwieiI6ZmFsc2V9LCJ1bmljb2RlIjoiXHUwMGU5XHU5NmVhXHVkODNkXHVkZTAwXHUwMDdmIn0sInJlc291cmNlIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDA3IiwidmVyYiI6ImFjdC5jbGFpbSJ9LCJhZ2VudF9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImlzc3VlZF9hdCI6IjIwMjYtMTItMTdUMjE6MDA6MDBaIiwib3V0Y29tZSI6ImF1dGhvcml6ZWQiLCJwb2xpY3lfaWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDYiLCJwcmV2X2hhc2giOm51bGwsInB1YmtleSI6ImVkNDkyOGM2MjhkMWMyYzZlYWU5MDMzODkwNTk5NTYxMjk1OTI3M2E1YzYzZjkzNjM2YzE0NjE0YWM4NzM3ZDEifQ==",
+      "hash": "94654cad729baea5040bc846de06dda1cb3ce56ee1bc653056d5259ad2f8bb22"
+    },
+    {
+      "envelope": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {
+            "limits": [
+              9007199254740991,
+              -9007199254740991
+            ],
+            "text": "\n\t\\\""
+          }
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "authorized",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "e511bdd15638ef3911f5870e8320aa3fc59ac819902b03ff7b86daeb909bdaed2cd2b85009b78ea8312cdf614834e5a0df17d0ccc0e3048f62fdebaa333cdb0f"
+      },
+      "signing_b64": "eyJhY3Rpb24iOnsicGFyYW1zIjp7ImxpbWl0cyI6WzkwMDcxOTkyNTQ3NDA5OTEsLTkwMDcxOTkyNTQ3NDA5OTFdLCJ0ZXh0IjoiXG5cdFxcXCIifSwicmVzb3VyY2UiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDciLCJ2ZXJiIjoiYWN0LmNsYWltIn0sImFnZW50X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiaXNzdWVkX2F0IjoiMjAyNi0xMi0xN1QyMTowMDowMFoiLCJvdXRjb21lIjoiYXV0aG9yaXplZCIsInBvbGljeV9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNiIsInByZXZfaGFzaCI6bnVsbCwicHVia2V5IjoiZWQ0OTI4YzYyOGQxYzJjNmVhZTkwMzM4OTA1OTk1NjEyOTU5MjczYTVjNjNmOTM2MzZjMTQ2MTRhYzg3MzdkMSJ9",
+      "hash": "645059b8e21bf36624b05dd99e0650c23ecfb045dad7f6e7cf074546eb386433"
+    },
+    {
+      "envelope": {
+        "agent_id": "00000000-0000-4000-8000-000000000001",
+        "action": {
+          "verb": "act.claim",
+          "resource": "00000000-0000-4000-8000-000000000007",
+          "params": {}
+        },
+        "policy_id": "00000000-0000-4000-8000-000000000006",
+        "outcome": "authorized",
+        "prev_hash": null,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "pubkey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+        "sig": "80b3960d84568159875f7517ecdcf98363541a37f7cca5826b697cdda10d7a7624cb3c135d953b19b3070e80ebc98f5482434fa8f9b58dabb199b7e319eace0d"
+      },
+      "signing_b64": "eyJhY3Rpb24iOnsicGFyYW1zIjp7fSwicmVzb3VyY2UiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDciLCJ2ZXJiIjoiYWN0LmNsYWltIn0sImFnZW50X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiaXNzdWVkX2F0IjoiMjAyNi0xMi0xN1QyMTowMDowMFoiLCJvdXRjb21lIjoiYXV0aG9yaXplZCIsInBvbGljeV9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNiIsInByZXZfaGFzaCI6bnVsbCwicHVia2V5IjoiZWQ0OTI4YzYyOGQxYzJjNmVhZTkwMzM4OTA1OTk1NjEyOTU5MjczYTVjNjNmOTM2MzZjMTQ2MTRhYzg3MzdkMSJ9",
+      "hash": "c3e3ce5295d26972f7ef1a0d69688fe66af4aa0bdd1cb28a379605e516235c0f"
+    }
+  ],
+  "profile": {
+    "endpoint": "https://provider.fixture.invalid/mcp",
+    "profile_id": "sandbox-reservation/1",
+    "profile_version": "0.1.0-sandbox",
+    "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+    "provider_id": "reservation-sandbox",
+    "environment_id": "local",
+    "resource_scope": "reserve-sandbox-slot",
+    "covered_path": "provider/reservations",
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "jlM7b6C_e0YluzBmfAH7YH75-LioD-9bMAYocDGHsqM",
+      "y": "c-sdveAzGDZtBp-DpvWQAFPHNjPLBBshxV4ahsH0ALQ",
+      "kid": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+    }
+  },
+  "fences": [
+    {
+      "id": "sealed-initial",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "fdc4d54d2e3c52114aa41a9a43dc2499b85e8db496e41feb46561e0a2324f641"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..X-e5hoUC7ZlFb8m879s4Nat8BONIM27aB7Qdq_F5EHuaXkIiHt2n2aSrPF9DYRWBOhwg--8phSfw3rp5i2aaKQ",
+      "accepted": true
+    },
+    {
+      "id": "wrong-owner",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000002",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "2c38f0751841a5cc7fe998e5adaf3fc31e1c1f3676490262ec4dd0615f2b249d"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..-rQOMKJfz3k6YeUIGE_cLiIg-Oe9cKGWLIE266xU47HlGIPPSQ2hEjYUX_UsoFGbA5blyLI6OQu_5Sl7hSJCvw",
+      "accepted": false
+    },
+    {
+      "id": "wrong-profile",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "3610411e44dea27d1fac8e254db16edaa344940d443a5852207cfa282ec9a89c"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..k9zfnJ03plTQHfzdlsYzAFzPRSK13rxRvOz5jqCP804RXxtS2xkP66sAjJJUYefrVgKaiUZ6O6nKSwCbPkxupg",
+      "accepted": false
+    },
+    {
+      "id": "wrong-epoch",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 2
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "e98f70e9e7e8d85dfd96e68ea62823c2e343fe7b57dc59271ba656e82db951db"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..hT7VThoqgjRhs4nzR5N9bLy7J7JHgFkVIBr44Ej1GiFt6gfZG7PpNVsX51Q5S8B8dccvod0ChktEqLSdGZXqqg",
+      "accepted": false
+    },
+    {
+      "id": "wrong-generation",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 2,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "701bc1e6c4db80a35821d481d33eebccaf39ae81a90eaea58b0df4cf20df5f66"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..Y9houE9nl4UGIsBeIngtHBI0RERL0m1oEWPo07MFbAxTjPi11SWrmWQEksRLZZZyGgsFqAyFG7CDKnkdOq9qOQ",
+      "accepted": false
+    },
+    {
+      "id": "boolean-epoch",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": true
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "3866e06539e93961e5babfcfac3f1e967e9dd564748bb31934ae2e13c2534af9"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..yb2xxUbYyuY2OK8gcuTSJwsjNtw3xXdqY4lgBmvxhATUxiIIwv-Zc8L3cBGfi2zkbjlB2VpV3lWHI5SWNTOzsg",
+      "accepted": false
+    },
+    {
+      "id": "unsealed",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "none",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "29580934b2a4c98a613f78baf196429e8c528bc88928cbe174c69ba13dc77dcb"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..EETGHTYUGw-oxpiseaZ25AhgXVgDCkRrFimGTOGRMUfgHNUbLPEBVA3f_QtKtFZhjkTu4_s6b0j8ooJijb21hQ",
+      "accepted": false
+    },
+    {
+      "id": "incomplete",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": false,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "8b0636cdc3cf2e88f055b04bd61bf9f2dbcfdbf94b7e4d9f34e7eed265fae5a3"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..GLiCLciZeLcivp4S70oYBqx25hLG8VAeKeUlqM2zJq_vT4eFJFPZEI4qHwslUR0FxDLzziaQhmWAocX8OOr-aw",
+      "accepted": false
+    },
+    {
+      "id": "fixture-only",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": true,
+        "receipt_digest": "a83f428f8b969b74b094ca5f090a48edede6a409c88489c819f493a320f87e2e"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..SAd0dwq-9hFdlL2JG8JN69rqbd1MHaNOWsjaVm04V0tCVQDQUmZ3nSrtI78biin7ndXo9tQZCrwYBmAu5c6TDQ",
+      "accepted": false
+    },
+    {
+      "id": "zero-sequence",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 0,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "a4dc3e60c98f161e5fed316ad5e3ff966ab4b538dae9e6f5a2dc51e04f22ac31"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..gszDlTeIl2jjh86nobD90rttJTcxj2URjlQLPx5ovo4qtEhPUf_bUN7xKLfR1mlC7WSZGzftEIX8qFqG5o5AiQ",
+      "accepted": false
+    },
+    {
+      "id": "unexpected-member",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "extra": true,
+        "receipt_digest": "9ce5b301ef7e22b6f5dbfd516410450e68ecc7ebffe7fbcc5c4c62f77221950e"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..D1Kd4tBkCRuBmoA_39ncaDwLpZsRp5xlydPWgPucOEf2HP-DidMdPBI-lNHACmeYk-tXzbUkupiAJRJihhvBQw",
+      "accepted": false
+    },
+    {
+      "id": "altered-payload",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "none",
+        "sealed_occurrences": [],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "fdc4d54d2e3c52114aa41a9a43dc2499b85e8db496e41feb46561e0a2324f641"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..5ynZ6D2zvcK8cDKe4cOfxcd0KoQ1F3U_UpusymN8pUDXfXZqyQ-1oV2ZUAL1rkAsEi39bBpJP59g5hZE-hFzIA",
+      "accepted": false
+    },
+    {
+      "id": "duplicate-entries",
+      "receipt": {
+        "schema_version": "0.1.0-draft",
+        "kind": "fence_adoption_receipt",
+        "receipt_id": "fence_reference",
+        "profile": {
+          "profile_id": "sandbox-reservation/1",
+          "profile_version": "0.1.0-sandbox",
+          "profile_digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "owner_id": "00000000-0000-4000-8000-000000000001",
+          "tenant_id": "00000000-0000-4000-8000-000000000002",
+          "job_id": "00000000-0000-4000-8000-000000000003",
+          "provider_id": "reservation-sandbox",
+          "environment_id": "local",
+          "resource_scope": "reserve-sandbox-slot",
+          "covered_paths": [
+            "provider/reservations"
+          ]
+        },
+        "adopted": {
+          "recovery_generation": 1,
+          "executor_epoch": 1
+        },
+        "sealed_through_executor_epoch": 0,
+        "provider_sequence": 1,
+        "issued_at": "2026-12-17T21:00:00Z",
+        "sealing": "sealed",
+        "sealed_occurrences": [
+          {
+            "occurrence_key": "8e236cddd3de7ced804713699cc263b05061bcd89cd8bc22c6dd7333dbc4ba40",
+            "operation_id": "00000000-0000-4000-8000-000000000007",
+            "admission": "admitted",
+            "admitted_executor_epoch": 0,
+            "native_status": "reserved",
+            "native_reference": "reference-1",
+            "calling_account_id": "account-1"
+          },
+          {
+            "occurrence_key": "8e236cddd3de7ced804713699cc263b05061bcd89cd8bc22c6dd7333dbc4ba40",
+            "operation_id": "00000000-0000-4000-8000-000000000007",
+            "admission": "admitted",
+            "admitted_executor_epoch": 0,
+            "native_status": "reserved",
+            "native_reference": "reference-1",
+            "calling_account_id": "account-1"
+          }
+        ],
+        "negative_result_complete": true,
+        "attestation": {
+          "format": "provider_signature",
+          "reference": "ccgscWSOWNe7zfELCIRHTdb7JkVy_Eo2vg371C5rplY"
+        },
+        "fixture_only": false,
+        "receipt_digest": "df0a63b621c3ba050f3a48ef9d5b9ef9df8d518fea81f31604b014b0a514a3c0"
+      },
+      "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNjZ3NjV1NPV05lN3pmRUxDSVJIVGRiN0prVnlfRW8ydmczNzFDNXJwbFkiLCJ0eXAiOiJKT1NFIn0..KcHI34xydKw7SyIQYBXRlxPogOG5z-2XKFgdWBBPtNloyhhf5prwWCN-s-Rb_RoZRp6V8Cf-O7jj6C5brbQM4A",
+      "accepted": false
+    }
+  ]
+}

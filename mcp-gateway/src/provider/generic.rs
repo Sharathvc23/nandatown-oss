@@ -89,6 +89,10 @@ pub enum ListenOpen {
 
 #[derive(Clone)]
 pub struct GenericMcpProvider {
+    // NANDA effect calls never follow redirects or retry HTTP requests. A client
+    // construction failure refuses protected calls rather than falling back.
+    protected_guarded: Option<reqwest::Client>,
+    protected_plain: Option<reqwest::Client>,
     /// SSRF/DNS-rebinding-guarded client — used for every backend whose URL a
     /// user typed in (`server.trusted == false`, the default).
     guarded: reqwest::Client,
@@ -118,6 +122,16 @@ impl GenericMcpProvider {
     /// `server.trusted == true` (see the struct's field docs).
     pub fn new(guarded: reqwest::Client, plain: reqwest::Client) -> Self {
         Self {
+            protected_guarded: crate::net::guarded_client_builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .retry(reqwest::retry::never())
+                .build()
+                .ok(),
+            protected_plain: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .retry(reqwest::retry::never())
+                .build()
+                .ok(),
             composio: guarded.clone(),
             guarded,
             plain,
@@ -231,10 +245,29 @@ impl GenericMcpProvider {
         traceparent: Option<&str>,
         session_id: Option<&str>,
     ) -> Result<Attempt> {
+        self.send_once_using(
+            self.client_for(server),
+            server,
+            body,
+            timeout,
+            traceparent,
+            session_id,
+        )
+        .await
+    }
+
+    async fn send_once_using(
+        &self,
+        client: &reqwest::Client,
+        server: &MCPServerConfig,
+        body: &Value,
+        timeout: Duration,
+        traceparent: Option<&str>,
+        session_id: Option<&str>,
+    ) -> Result<Attempt> {
         // `.json()` sets the body and Content-Type. We add Accept for both
         // response encodings, then layer the per-server auth headers on top.
-        let mut req = self
-            .client_for(server)
+        let mut req = client
             .post(&server.url)
             .timeout(timeout)
             .header("Accept", "application/json, text/event-stream")
@@ -470,6 +503,51 @@ impl GenericMcpProvider {
             .cloned()
             .unwrap_or_default();
         Ok(tools)
+    }
+
+    /// NANDA protected effect entry: exactly one physical tools/call. A session
+    /// rejection is unresolved here; it cannot authorize initialize-and-resend.
+    /// Control-plane initialization is an explicit, non-effect operation.
+    pub async fn call_tool_once(
+        &self,
+        server: &MCPServerConfig,
+        req_id: &Value,
+        tool_name: &str,
+        arguments: &Value,
+        timeout: Duration,
+        traceparent: Option<&str>,
+    ) -> Result<Value> {
+        let client = (if server.trusted {
+            &self.protected_plain
+        } else {
+            &self.protected_guarded
+        })
+        .as_ref()
+        .ok_or_else(|| McpError::Backend("protected transport unavailable".into()))?;
+        let cached = self
+            .sessions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&server.url)
+            .cloned();
+        let body = json!({"jsonrpc":"2.0","id":req_id,"method":"tools/call",
+            "params":{"name":tool_name,"arguments":arguments}});
+        match self
+            .send_once_using(
+                client,
+                server,
+                &body,
+                timeout,
+                traceparent,
+                cached.as_deref(),
+            )
+            .await?
+        {
+            Attempt::Done(value) => Ok(value),
+            Attempt::NeedsSession => Err(McpError::Backend(
+                "protected action requires reconciliation; session retry refused".into(),
+            )),
+        }
     }
 
     /// Forward a `tools/call` to a backend and return its full JSON-RPC response

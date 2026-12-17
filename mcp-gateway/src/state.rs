@@ -26,6 +26,8 @@ pub const DESCRIPTION_COMPONENT: &str = "mcp_tool_description";
 
 #[derive(Clone)]
 pub struct McpState {
+    /// Optional native action gate. Configured-but-unavailable gates must refuse.
+    pub action_gate: Option<Arc<dyn nanda_action_gate::Gate>>,
     pub db: PgPool,
     pub redis: nasiko_redis::SharedRedis,
     pub http_client: reqwest::Client,
@@ -117,6 +119,7 @@ impl McpState {
             ToolSearchMode::None => Arc::new(crate::search::NoopSearchIndex),
         };
         Self {
+            action_gate: None,
             db,
             redis,
             http_client,

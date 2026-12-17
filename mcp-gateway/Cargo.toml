@@ -12,6 +12,9 @@ name = "tool-search-bench"
 path = "src/bin/tool_search_bench.rs"
 
 [dependencies]
+# ─── Nandatown ─── native action admission, retained during core sync.
+nanda-action-gate = { workspace = true }
+
 # Async runtime & data
 tokio.workspace = true
 # `json` for JSONB columns (mcp_servers.headers, composio session snapshots).

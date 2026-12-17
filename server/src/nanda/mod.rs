@@ -1,5 +1,7 @@
 //! Optional NANDA features in the existing control-plane process.
 
+pub mod actions;
+
 use axum::Router;
 use nanda_task_evidence::bindings::OperatorBindings;
 
@@ -8,13 +10,17 @@ use crate::state::AppState;
 /// Mount configured task evidence. No configuration leaves the feature absent.
 /// A malformed configured value leaves authenticated feature routes unavailable.
 pub fn mount(state: &AppState) -> Router<AppState> {
-    match std::env::var("NANDA_EVIDENCE_BINDINGS") {
+    let evidence = match std::env::var("NANDA_EVIDENCE_BINDINGS") {
         Err(std::env::VarError::NotPresent) => Router::new(),
         Err(_) => crate::agent_state::nanda_bridge::router(state, Err("binding_configuration")),
         Ok(raw) => crate::agent_state::nanda_bridge::router(
             state,
             OperatorBindings::from_operator_json(raw.as_bytes()),
         ),
+    };
+    match actions::from_env(state.db.clone(), state.config.flow_timeout_secs as i64) {
+        Some(gate) => evidence.merge(actions::router(state, gate)),
+        None => evidence,
     }
 }
 

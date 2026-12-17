@@ -1,0 +1,25 @@
+{
+  "recorded_on": "2026-12-17",
+  "command": "python3 generate_action_reference.py (external recorder)",
+  "ACT": "114cb711f10c465ab7953c50d552cf021c46ba61",
+  "AAE": "12dfebf6cb68f442777b20d2bc36561c7fd52a49",
+  "rfc8785": "0.1.4 (existing declared reference dependency, isolated wheel)",
+  "source_files_sha256": {
+    "act-agent-continuity-toolkit": {
+      "act/core.py": "913151b507714996237c2fe33747d17236e5161c43f1543d2471ce0ceb7b015d",
+      "act/occurrence.py": "dc87e937e1708cbe1ce326c9cae05b43481c6a74580bde7ca481334c181bd7a4",
+      "act/receipt_signing.py": "5bc0024c741364f194e5ec4dd49e4a72a09e7ba66eae9a237241dded9fd9c96f",
+      "LICENSE": "9a8e1b1076e8a31e82be4d43b911e14ecb6f7e8d4d4453ece50a917efaee7c17"
+    },
+    "sm-aae": {
+      "sm_aae/envelope.py": "2db8da95625163678fe841ca3cc4d617117a6bd8b1fd11e892f5a5a51a5ba99e",
+      "sm_aae/evidence.py": "96f6daa78711b734ef7e6a51e52da7a383a18e05664b19613b641e42f9fcff50",
+      "LICENSE": "81e4982f9bd8d6903e61e987bfdf91ad19e8c4b8cb42c83d447b39d16ebf225c"
+    }
+  },
+  "generator_sha256": "c184db4a7c2c13a2db8329289323ea2529b767fe27fb46e60bff78336d38b92f",
+  "reference_sha256": "e9945142b45ecd05d053b7896682620abd4ce15eda19c7a6c9236e4fc89c6e39",
+  "fixture_keys": "Intentionally public test-only Ed25519 seed byte 3 repeated; P-256 scalar 7. No operational credentials.",
+  "limits": "Selected bounded AAE integer profile and ACT sealed fence receipt; not full ACT/PQ/late-adoption parity.",
+  "license_packaging": "MIT notice text retained; trailing blank lines normalized"
+}

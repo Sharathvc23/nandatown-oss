@@ -559,6 +559,10 @@ impl AppState {
             &config,
             Some(Arc::clone(&routing_backend)),
         );
+        // Nandatown: same sender, optional native transactional admission.
+        mcp.action_gate =
+            crate::nanda::actions::from_env(db.clone(), config.flow_timeout_secs as i64)
+                .map(|gate| gate as Arc<dyn nanda_action_gate::Gate>);
         // Swap in the real, ContainerRuntime-backed endpoint refresher (Step
         // 13) — the gateway crate's own default is a no-op, since it has no
         // ContainerRuntime dependency by design.

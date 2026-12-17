@@ -23,6 +23,8 @@ path = "src/bin/seed_fleet_demo.rs"
 
 [dependencies]
 # ─── Nandatown ─── native task evidence; retain during runtime syncs.
+nanda-action-gate = { workspace = true }
+sm-signing = { workspace = true }
 nanda-task-evidence = { workspace = true }
 nanda-evidence-signing = { workspace = true }
 
@@ -114,8 +116,6 @@ tonic = "0.12"
 sentry = { workspace = true }
 
 [dev-dependencies]
-# Existing NANDA signing backend, used only to produce real test artifacts.
-sm-signing = { workspace = true }
 rcgen = { workspace = true }
 tokio-rustls = { workspace = true }
 rustls-pki-types = { workspace = true }

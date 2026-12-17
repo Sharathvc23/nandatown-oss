@@ -1,0 +1,600 @@
+//! Real native credentials, permissions and encrypted SQL journal against an
+//! independent SQL-backed provider. No model, worker container or cloud calls.
+mod common;
+use axum::{
+    Json, Router,
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::post,
+};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use nanda_action_gate::{
+    canonical, digest,
+    provider::{Key, Profile},
+    state::{Owner, Terms},
+};
+use nasiko_server::nanda::actions::{self, Binding, NativeGate, Settings};
+use ring::{
+    rand::SystemRandom,
+    signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair},
+};
+use serde_json::{Value, json};
+use serial_test::serial;
+use std::{
+    net::SocketAddr,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
+use uuid::Uuid;
+
+struct PrivateUrls(Option<std::ffi::OsString>);
+impl PrivateUrls {
+    fn allow() -> Self {
+        let previous = std::env::var_os("MCP_ALLOW_PRIVATE_URLS");
+        // SAFETY: these integration tests are serialized, matching native tests.
+        unsafe { std::env::set_var("MCP_ALLOW_PRIVATE_URLS", "true") };
+        Self(previous)
+    }
+}
+impl Drop for PrivateUrls {
+    fn drop(&mut self) {
+        // SAFETY: restored before releasing the serial test lock.
+        unsafe {
+            match &self.0 {
+                Some(v) => std::env::set_var("MCP_ALLOW_PRIVATE_URLS", v),
+                None => std::env::remove_var("MCP_ALLOW_PRIVATE_URLS"),
+            }
+        }
+    }
+}
+struct Serving(tokio::task::JoinHandle<()>);
+impl Drop for Serving {
+    fn drop(&mut self) {
+        self.0.abort()
+    }
+}
+async fn serve(app: Router) -> (String, Serving) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let task = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap()
+    });
+    (url, Serving(task))
+}
+
+#[derive(Clone)]
+struct Provider {
+    db: sqlx::PgPool,
+    key: Arc<EcdsaKeyPair>,
+    profile: Profile,
+    calls: Arc<AtomicUsize>,
+    redirects: Arc<AtomicUsize>,
+    mode: Arc<std::sync::Mutex<String>>,
+    pending: Arc<tokio::sync::Notify>,
+    resume: Arc<tokio::sync::Notify>,
+}
+impl Provider {
+    async fn start(db: sqlx::PgPool) -> (Self, Serving) {
+        sqlx::raw_sql("CREATE TABLE fixture_fences(scope TEXT PRIMARY KEY, epoch BIGINT NOT NULL, sequence BIGINT NOT NULL); CREATE TABLE fixture_intents(scope TEXT NOT NULL, operation TEXT NOT NULL, occurrence TEXT NOT NULL, epoch BIGINT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(scope,operation))").execute(&db).await.unwrap();
+        let rng = SystemRandom::new();
+        let doc = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &rng).unwrap();
+        let key = Arc::new(
+            EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, doc.as_ref(), &rng).unwrap(),
+        );
+        let point = key.public_key().as_ref();
+        let x = URL_SAFE_NO_PAD.encode(&point[1..33]);
+        let y = URL_SAFE_NO_PAD.encode(&point[33..65]);
+        use sha2::{Digest, Sha256};
+        let kid = URL_SAFE_NO_PAD.encode(Sha256::digest(
+            canonical(&json!({"kty":"EC","crv":"P-256","x":x,"y":y})).unwrap(),
+        ));
+        let profile = Profile {
+            endpoint: "temporary".into(),
+            profile_id: "fixture-reservation".into(),
+            profile_version: "1".into(),
+            profile_digest: digest(b"independent-sql-fixture/v1"),
+            provider_id: "fixture-provider".into(),
+            environment_id: "local-tests".into(),
+            resource_scope: "slots".into(),
+            covered_path: "reserve".into(),
+            key: Key {
+                kty: "EC".into(),
+                crv: "P-256".into(),
+                x,
+                y,
+                kid,
+            },
+        };
+        let mut p = Self {
+            db,
+            key,
+            profile,
+            calls: Arc::new(AtomicUsize::new(0)),
+            redirects: Arc::new(AtomicUsize::new(0)),
+            mode: Arc::new(std::sync::Mutex::new("normal".into())),
+            pending: Arc::new(tokio::sync::Notify::new()),
+            resume: Arc::new(tokio::sync::Notify::new()),
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        p.profile.endpoint = format!("http://{}/mcp", listener.local_addr().unwrap());
+        let app = Router::new()
+            .route("/mcp", post(provider_mcp))
+            .route("/fence", post(provider_fence))
+            .route("/redirected", post(redirected))
+            .with_state(p.clone());
+        let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (p, Serving(task))
+    }
+    fn scope(v: &Value) -> String {
+        format!(
+            "{}/{}/{}",
+            v["owner_id"].as_str().unwrap(),
+            v["tenant_id"].as_str().unwrap(),
+            v["job_id"].as_str().unwrap()
+        )
+    }
+    async fn lock(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, scope: &str) {
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
+            .bind(scope)
+            .execute(&mut **tx)
+            .await
+            .unwrap();
+    }
+    async fn effects(&self) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM fixture_intents WHERE status='reserved'")
+            .fetch_one(&self.db)
+            .await
+            .unwrap()
+    }
+    fn mode(&self, mode: &str) {
+        *self.mode.lock().unwrap() = mode.into()
+    }
+}
+async fn redirected(State(p): State<Provider>) -> Json<Value> {
+    p.redirects.fetch_add(1, Ordering::SeqCst);
+    Json(json!({"result":{}}))
+}
+async fn provider_mcp(State(p): State<Provider>, Json(v): Json<Value>) -> Response {
+    match v["method"].as_str().unwrap_or("") {
+        "initialize" => return Json(json!({"jsonrpc":"2.0","id":v["id"],"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"independent-provider","version":"1"}}})).into_response(),
+        "tools/list"=>return Json(json!({"jsonrpc":"2.0","id":v["id"],"result":{"tools":[{"name":"reserve","description":"reserve one fixture slot","inputSchema":{"type":"object"}}]}})).into_response(),
+        "tools/call"=>{},
+        _=>return StatusCode::ACCEPTED.into_response(),
+    }
+    p.calls.fetch_add(1, Ordering::SeqCst);
+    let mode = p.mode.lock().unwrap().clone();
+    if mode == "session" {
+        return (StatusCode::BAD_REQUEST, "session required").into_response();
+    }
+    if mode == "redirect" {
+        return (
+            StatusCode::TEMPORARY_REDIRECT,
+            [(
+                "location",
+                p.profile.endpoint.replace("/mcp", "/redirected"),
+            )],
+        )
+            .into_response();
+    }
+    let a = &v["params"]["arguments"];
+    let scope = Provider::scope(a);
+    let operation = a["operation_id"].as_str().unwrap();
+    let epoch = a["executor_epoch"].as_i64().unwrap();
+    let mut tx = p.db.begin().await.unwrap();
+    Provider::lock(&mut tx, &scope).await;
+    let held: i64 = sqlx::query_scalar("SELECT epoch FROM fixture_fences WHERE scope=$1")
+        .bind(&scope)
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    let status = if held == epoch {
+        "pending"
+    } else {
+        "refused_no_effect"
+    };
+    let inserted=sqlx::query("INSERT INTO fixture_intents(scope,operation,occurrence,epoch,status) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING").bind(&scope).bind(operation).bind(a["occurrence_key"].as_str().unwrap()).bind(epoch).bind(status).execute(&mut *tx).await.unwrap();
+    assert_eq!(
+        inserted.rows_affected(),
+        1,
+        "fixture detects duplicate native sends"
+    );
+    tx.commit().await.unwrap();
+    if mode == "barrier" {
+        p.pending.notify_one();
+        p.resume.notified().await;
+    }
+    let mut tx = p.db.begin().await.unwrap();
+    Provider::lock(&mut tx, &scope).await;
+    let held: i64 = sqlx::query_scalar("SELECT epoch FROM fixture_fences WHERE scope=$1")
+        .bind(&scope)
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    // Durable intent + provider lock prohibit a retired pending request from
+    // applying after the provider has sealed its old epoch.
+    let next = if held == epoch {
+        "reserved"
+    } else {
+        "refused_no_effect"
+    };
+    sqlx::query(
+        "UPDATE fixture_intents SET status=$3 WHERE scope=$1 AND operation=$2 AND status='pending'",
+    )
+    .bind(&scope)
+    .bind(operation)
+    .bind(next)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    if mode == "drop" {
+        return Response::new(axum::body::Body::from_stream(futures::stream::once(
+            async {
+                Err::<axum::body::Bytes, std::io::Error>(std::io::Error::from(
+                    std::io::ErrorKind::ConnectionReset,
+                ))
+            },
+        )));
+    }
+    Json(json!({"jsonrpc":"2.0","id":v["id"],"result":{"content":[{"type":"text","text":next}]}}))
+        .into_response()
+}
+async fn provider_fence(State(p): State<Provider>, Json(v): Json<Value>) -> Json<Value> {
+    let scope = Provider::scope(&v);
+    let epoch = v["epoch"].as_i64().unwrap();
+    let retired = v["retired"].as_i64().unwrap();
+    assert_eq!(retired, epoch - 1);
+    let mut tx = p.db.begin().await.unwrap();
+    Provider::lock(&mut tx, &scope).await;
+    let sequence:i64=sqlx::query_scalar("INSERT INTO fixture_fences(scope,epoch,sequence) VALUES($1,$2,1) ON CONFLICT(scope) DO UPDATE SET epoch=EXCLUDED.epoch,sequence=fixture_fences.sequence+1 WHERE fixture_fences.epoch<=EXCLUDED.epoch RETURNING sequence").bind(&scope).bind(epoch).fetch_one(&mut *tx).await.unwrap();
+    sqlx::query("UPDATE fixture_intents SET status='refused_no_effect' WHERE scope=$1 AND epoch<=$2 AND status='pending'").bind(&scope).bind(retired).execute(&mut *tx).await.unwrap();
+    let rows:Vec<(String,String,i64,String)>=sqlx::query_as("SELECT operation,occurrence,epoch,status FROM fixture_intents WHERE scope=$1 AND epoch<=$2 ORDER BY operation").bind(&scope).bind(retired).fetch_all(&mut *tx).await.unwrap();
+    let entries:Vec<Value>=rows.iter().map(|(op,occurrence,epoch,status)|json!({"operation_id":op,"occurrence_key":occurrence,"admitted_executor_epoch":epoch,"admission":if status=="reserved"{"admitted"}else{"refused_no_effect"},"native_status":status,"native_reference":op,"calling_account_id":null})).collect();
+    let mut receipt = json!({"schema_version":"0.1.0-draft","kind":"fence_adoption_receipt","receipt_id":Uuid::new_v4(),"profile":{"profile_id":p.profile.profile_id,"profile_version":p.profile.profile_version,"profile_digest":p.profile.profile_digest},"scope":{"owner_id":v["owner_id"],"tenant_id":v["tenant_id"],"job_id":v["job_id"],"provider_id":p.profile.provider_id,"environment_id":p.profile.environment_id,"resource_scope":p.profile.resource_scope,"covered_paths":[p.profile.covered_path]},"adopted":{"executor_epoch":epoch,"recovery_generation":v["generation"]},"sealed_through_executor_epoch":retired,"provider_sequence":sequence,"issued_at":chrono::Utc::now().to_rfc3339(),"sealing":"sealed","sealed_occurrences":entries,"negative_result_complete":true,"attestation":{"format":"provider_signature","reference":p.profile.key.kid}});
+    receipt["receipt_digest"] = json!(digest(&canonical(&receipt).unwrap()));
+    let header = URL_SAFE_NO_PAD
+        .encode(canonical(&json!({"alg":"ES256","kid":p.profile.key.kid,"typ":"JOSE"})).unwrap());
+    let input = format!(
+        "{header}.{}",
+        URL_SAFE_NO_PAD.encode(canonical(&receipt).unwrap())
+    );
+    let sig = p.key.sign(&SystemRandom::new(), input.as_bytes()).unwrap();
+    tx.commit().await.unwrap();
+    Json(
+        json!({"receipt":receipt,"signature":format!("{header}..{}",URL_SAFE_NO_PAD.encode(sig.as_ref()))}),
+    )
+}
+
+struct CountingRefresher(AtomicUsize);
+#[async_trait::async_trait]
+impl nasiko_mcp_gateway::endpoint_refresh::EndpointRefresher for CountingRefresher {
+    async fn refresh(&self, _: Uuid) -> Option<String> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Some("http://127.0.0.1:1/mcp".into())
+    }
+}
+
+struct Fixture {
+    server: common::TestServer,
+    provider: Provider,
+    gate: Arc<NativeGate>,
+    refresher: Arc<CountingRefresher>,
+    owner: Uuid,
+    connector: Uuid,
+    tenant: Uuid,
+    terms: Terms,
+    token: String,
+    trace: String,
+    url: String,
+    _serving: Vec<Serving>,
+    _private: PrivateUrls,
+}
+impl Fixture {
+    async fn start(maximum: u64) -> Self {
+        let private = PrivateUrls::allow();
+        let server =
+            common::TestServer::start_with(|cfg| cfg.mcp_tool_search_mode = "none".into()).await;
+        let admin: Value = server
+            .client
+            .post(server.url("/api/auth/initialize-admin"))
+            .json(&json!({"username":"admin","email":"admin@test.local"}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let owner = Uuid::parse_str(admin["user_id"].as_str().unwrap()).unwrap();
+        let agent=sqlx::query_scalar("INSERT INTO agents(name,owner_id,image,status) VALUES('action-agent',$1,'x:1','stopped') RETURNING id").bind(owner).fetch_one(&server.db).await.unwrap();
+        let (provider, serving) = Provider::start(server.db.clone()).await;
+        let response = common::as_superuser(
+            server.client.post(server.url("/api/mcp/connectors")),
+            &owner.to_string(),
+            "admin",
+        )
+        .json(&json!({"name":"action-provider","url":provider.profile.endpoint}))
+        .send()
+        .await
+        .unwrap();
+        assert_eq!(response.status(), 201);
+        let value: Value = response.json().await.unwrap();
+        let connector = Uuid::parse_str(value["data"]["connector_id"].as_str().unwrap()).unwrap();
+        let enabled = common::as_superuser(
+            server
+                .client
+                .put(server.url(&format!("/api/mcp/agents/{agent}/connectors/{connector}"))),
+            &owner.to_string(),
+            "admin",
+        )
+        .json(&json!({"enabled":true}))
+        .send()
+        .await
+        .unwrap();
+        assert_eq!(enabled.status(), 200);
+        let token = common::mint_gateway_token(&server.db, agent).await;
+        let (flow, trace) = common::open_flow(&server.db, owner, agent).await;
+        let tenant = Uuid::new_v4();
+        let signer =
+            Arc::from(sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[3; 32]).unwrap());
+        let gate = Arc::new(
+            NativeGate::new(
+                server.db.clone(),
+                Settings {
+                    format: "nanda.action-bindings/1".into(),
+                    tenant_id: tenant,
+                    bindings: vec![Binding {
+                        connector_id: connector,
+                        tool: "reserve".into(),
+                        profile: provider.profile.clone(),
+                    }],
+                },
+                signer,
+                3600,
+            )
+            .unwrap(),
+        );
+        let mut state = server.state.clone();
+        state.mcp.action_gate = Some(gate.clone());
+        let refresher = Arc::new(CountingRefresher(AtomicUsize::new(0)));
+        state.mcp.endpoint_refresher = refresher.clone();
+        let app = Router::new()
+            .nest("/api", nasiko_server::mcp::agent_gateway_router(1_048_576))
+            .merge(actions::router(&state, gate.clone()))
+            .with_state(state);
+        let (url, app_task) = serve(app).await;
+        let now = chrono::Utc::now().timestamp();
+        let terms = Terms {
+            policy_id: Uuid::new_v4(),
+            job_id: Uuid::new_v4(),
+            agent_id: agent,
+            connector_id: connector,
+            flow_id: flow,
+            tool: "reserve".into(),
+            resources: vec!["qualification-slot".into()],
+            max_actions: maximum,
+            expires_at: now + 1800,
+            executor_epoch: 1,
+            required_checks: vec![],
+            revoked: false,
+        };
+        let f = Self {
+            server,
+            provider,
+            gate,
+            refresher,
+            owner,
+            connector,
+            tenant,
+            terms,
+            token,
+            trace,
+            url,
+            _serving: vec![serving, app_task],
+            _private: private,
+        };
+        f.api(
+            "owner",
+            json!({"max_actions":maximum,"expires_at":now+1800}),
+        )
+        .await;
+        f.policy().await;
+        f
+    }
+    async fn api(&self, path: &str, body: Value) -> Value {
+        let response = common::as_superuser(
+            self.server
+                .client
+                .post(format!("{}/api/nanda/actions/{path}", self.url)),
+            &self.owner.to_string(),
+            "admin",
+        )
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+        let status = response.status();
+        let result: Value = response.json().await.unwrap();
+        assert!(status.is_success(), "{path} {status}: {result}");
+        result
+    }
+    async fn held(&self) -> Owner {
+        self.gate.read(self.owner).await.unwrap()
+    }
+    async fn policy(&self) {
+        let state = self.held().await;
+        self.api(
+            "policy",
+            json!({"expected_revision":state.revision,"terms":self.terms}),
+        )
+        .await;
+    }
+    async fn fence(&self) -> Value {
+        let held = self.held().await;
+        let p = &held.policies[&self.terms.policy_id];
+        self.server.client.post(self.provider.profile.endpoint.replace("/mcp","/fence")).json(&json!({"owner_id":self.owner,"tenant_id":self.tenant,"job_id":self.terms.job_id,"epoch":p.terms.executor_epoch,"retired":p.retired_epoch,"generation":held.recovery_generation})).send().await.unwrap().json().await.unwrap()
+    }
+    async fn activate(&self) {
+        let proof = self.fence().await;
+        self.api("fence",json!({"expected_revision":self.held().await.revision,"policy_id":self.terms.policy_id,"receipt":proof["receipt"],"signature":proof["signature"]})).await;
+    }
+    async fn prepare(&self) -> Uuid {
+        let id = Uuid::new_v4();
+        self.api("prepare",json!({"expected_revision":self.held().await.revision,"operation_id":id,"policy_id":self.terms.policy_id,"request":{"resource":"qualification-slot","quantity":1},"expires_at":chrono::Utc::now().timestamp()+600})).await;
+        id
+    }
+    fn request(&self, id: Uuid, rpc: i32) -> reqwest::RequestBuilder {
+        self.server.client.post(format!("{}/api/mcp",self.url)).bearer_auth(&self.token).header("traceparent",&self.trace).json(&json!({"jsonrpc":"2.0","id":rpc,"method":"tools/call","params":{"name":format!("{}__reserve",nasiko_mcp_gateway::types::connector_prefix(self.connector)),"arguments":{"resource":"qualification-slot","quantity":1,"_nanda_action":{"operation_id":id}}}}))
+    }
+    async fn call(&self, id: Uuid, rpc: i32) -> Value {
+        let response = self.request(id, rpc).send().await.unwrap();
+        assert_eq!(response.status(), 200);
+        response.json().await.unwrap()
+    }
+}
+
+#[tokio::test]
+#[serial]
+async fn native_claims_concurrency_replay_and_sealed_provider_barrier() {
+    let mut f = Fixture::start(8).await;
+    assert!(!f.held().await.policies[&f.terms.policy_id].active);
+    f.activate().await;
+    let op = f.prepare().await;
+    let (a, b) = tokio::join!(f.call(op, 1), f.call(op, 2));
+    assert!(a.get("error").is_none(), "{a}");
+    assert!(b.get("error").is_none(), "{b}");
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(f.provider.effects().await, 1);
+    let before = serde_json::to_value(f.held().await).unwrap();
+    let replay = f.call(op, 3).await;
+    assert_eq!(replay["id"], 3);
+    assert_eq!(replay["result"]["structuredContent"]["may_send"], false);
+    assert_eq!(serde_json::to_value(f.held().await).unwrap(), before);
+    // A second native gate reads the durable encrypted journal, not process memory.
+    let restarted = NativeGate::new(
+        f.server.db.clone(),
+        Settings {
+            format: "nanda.action-bindings/1".into(),
+            tenant_id: f.tenant,
+            bindings: vec![Binding {
+                connector_id: f.connector,
+                tool: "reserve".into(),
+                profile: f.provider.profile.clone(),
+            }],
+        },
+        Arc::from(sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[3; 32]).unwrap()),
+        3600,
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(restarted.read(f.owner).await.unwrap()).unwrap(),
+        before
+    );
+    f.provider.mode("barrier");
+    let pending = f.prepare().await;
+    let req = f.request(pending, 4);
+    let response =
+        tokio::spawn(async move { req.send().await.unwrap().json::<Value>().await.unwrap() });
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        f.provider.pending.notified(),
+    )
+    .await
+    .unwrap();
+    f.terms.executor_epoch = 2;
+    f.policy().await;
+    f.activate().await; // seals pending old intent before allowing new epoch
+    f.provider.resume.notify_one();
+    let _ = response.await.unwrap();
+    let state = f.held().await;
+    assert_eq!(state.operations[&op].state, "applied");
+    assert_eq!(state.operations[&pending].state, "failed_no_effect");
+    assert_eq!(state.spent, 2);
+    assert_eq!(f.provider.effects().await, 1);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 2);
+    f.provider.mode("normal");
+    let old = f.call(pending, 5).await;
+    assert_eq!(old["result"]["structuredContent"]["may_send"], false);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 2);
+    let final_op = f.prepare().await;
+    assert!(f.call(final_op, 6).await.get("error").is_none());
+    assert_eq!(f.provider.effects().await, 2);
+    // Native credential and live flow remain mandatory even for a replay.
+    sqlx::query("UPDATE flows SET status='completed' WHERE flow_id=$1")
+        .bind(&f.terms.flow_id)
+        .execute(&f.server.db)
+        .await
+        .unwrap();
+    let refused = f.request(final_op, 7).send().await.unwrap();
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    assert_eq!(f.provider.effects().await, 2);
+    f.server.cleanup().await;
+}
+
+#[tokio::test]
+#[serial]
+async fn native_transport_never_resends_unknown_session_or_redirect() {
+    let f = Fixture::start(8).await;
+    f.activate().await;
+    for (index, mode) in ["drop", "session", "redirect"].iter().enumerate() {
+        f.provider.mode(mode);
+        let op = f.prepare().await;
+        let _ = f.call(op, index as i32 + 1).await;
+        assert_eq!(f.provider.calls.load(Ordering::SeqCst), index + 1);
+        let held = f.held().await;
+        assert_eq!(held.operations[&op].state, "unknown");
+        assert_eq!(held.spent, index as u64 + 1);
+        let _ = f.call(op, 10 + index as i32).await;
+        assert_eq!(f.provider.calls.load(Ordering::SeqCst), index + 1);
+    }
+    assert_eq!(f.provider.effects().await, 1);
+    assert_eq!(f.provider.redirects.load(Ordering::SeqCst), 0);
+    assert_eq!(f.refresher.0.load(Ordering::SeqCst), 0);
+    f.server.cleanup().await;
+}
+
+#[tokio::test]
+#[serial]
+async fn native_budget_store_failure_revocation_and_cross_owner_refuse() {
+    let mut f = Fixture::start(1).await;
+    f.activate().await;
+    let first = f.prepare().await;
+    let second = f.prepare().await;
+    // If the claim/evidence write fails, the provider sees no request and the
+    // encrypted state retains the old allowance and prepared operation.
+    sqlx::raw_sql("CREATE FUNCTION fixture_fail_action_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected journal failure'; END $$; CREATE TRIGGER fixture_action_write_failure BEFORE UPDATE ON nanda_action_owners FOR EACH ROW EXECUTE FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    assert!(f.call(first, 1).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(f.held().await.spent, 0);
+    sqlx::raw_sql("DROP TRIGGER fixture_action_write_failure ON nanda_action_owners; DROP FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    let (a, b) = tokio::join!(f.call(first, 2), f.call(second, 3));
+    assert_ne!(a.get("error").is_some(), b.get("error").is_some());
+    assert_eq!(f.provider.effects().await, 1);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(f.held().await.spent, 1);
+    f.terms.revoked = true;
+    f.policy().await;
+    let _ = f.call(first, 4).await;
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(f.held().await.spent, 1);
+    let alien = Uuid::new_v4();
+    let response = common::as_superuser(
+        f.server
+            .client
+            .get(format!("{}/api/nanda/actions/owner", f.url)),
+        &alien.to_string(),
+        "alien",
+    )
+    .send()
+    .await
+    .unwrap();
+    assert!(!response.status().is_success());
+    f.server.cleanup().await;
+}

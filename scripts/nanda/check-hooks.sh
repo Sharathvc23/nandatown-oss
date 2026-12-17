@@ -151,10 +151,22 @@ check_native_evidence_hooks() {
   fi
 }
 
+check_action_hooks() {
+  require_hook 'server/src/state.rs' 'crate::nanda::actions::from_env' 'native action gate installation'
+  require_hook 'mcp-gateway/src/state.rs' 'pub action_gate: Option<Arc<dyn nanda_action_gate::Gate>>' 'native action gate state'
+  require_hook 'mcp-gateway/src/protocol.rs' 'gate.admit\(&call\).await' 'action claim before dispatch'
+  require_hook 'mcp-gateway/src/protocol.rs' 'gate.retain\(permit,' 'action response retention'
+  require_hook 'mcp-gateway/src/provider/generic.rs' 'pub async fn call_tool_once' 'protected single-send transport'
+  require_hook 'mcp-gateway/src/provider/generic.rs' 'retry\(reqwest::retry::never\(\)\)' 'protected transport retry refusal'
+  require_hook 'server/Cargo.toml' '^nanda-action-gate' 'action gate production dependency'
+  require_hook 'mcp-gateway/Cargo.toml' '^nanda-action-gate' 'dispatcher action dependency'
+}
+
 check_workspace_hooks
 check_shared_dependencies
 check_crates
 check_native_evidence_hooks
+check_action_hooks
 
 if [ "$problems" -ne 0 ]; then
   printf 'nanda hook check: %d problem(s); see docs/NANDA_PORT.md, "Hooks in synced files"\n' "$problems" >&2
