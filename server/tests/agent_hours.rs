@@ -16,7 +16,7 @@
 
 mod common;
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, SubsecRound, Utc};
 use nasiko_runtime::{ContainerId, InstanceInfo};
 use nasiko_server::agents::hours_meter;
 use serde_json::{Value, json};
@@ -161,7 +161,7 @@ async fn reconcile_opens_bumps_and_closes_sessions() {
     let uid = admin["user_id"].as_str().unwrap();
     let agent_id = create_agent(&server, uid, "hours-lifecycle-agent").await;
 
-    let t0 = Utc::now() - Duration::minutes(10);
+    let t0 = Utc::now().trunc_subsecs(6) - Duration::minutes(10);
     server
         .runtime
         .set_instances(vec![instance(agent_id, "container-1", Some(t0), true)]);
@@ -200,14 +200,14 @@ async fn docker_restart_same_key_new_start_opens_second_session() {
     let uid = admin["user_id"].as_str().unwrap();
     let agent_id = create_agent(&server, uid, "hours-restart-agent").await;
 
-    let t0 = Utc::now() - Duration::minutes(30);
+    let t0 = Utc::now().trunc_subsecs(6) - Duration::minutes(30);
     server
         .runtime
         .set_instances(vec![instance(agent_id, "container-1", Some(t0), true)]);
     reconcile(&server).await;
 
     // Docker restart: same container id, new StartedAt.
-    let t1 = Utc::now() - Duration::minutes(5);
+    let t1 = Utc::now().trunc_subsecs(6) - Duration::minutes(5);
     server
         .runtime
         .set_instances(vec![instance(agent_id, "container-1", Some(t1), true)]);

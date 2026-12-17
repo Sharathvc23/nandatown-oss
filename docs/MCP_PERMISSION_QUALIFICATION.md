@@ -34,3 +34,53 @@ deployment, paid-provider, or complete MCP SDK interoperability guarantees.
 
 This qualification is carried by Nandatown. Keep the explicit setup and
 allow/deny assertions when syncing inherited gateway code into this fork.
+
+## Full-suite fixture follow-up
+
+The default non-ignored workspace run on immutable contribution snapshot
+`da760bec19c178d8a7ad01a8083697c5f2243639` completed with 7,636 passed,
+100 failed and 159 upstream-ignored tests. It is not a full-stack pass. This
+follow-up repairs confirmed fixture assumptions without changing runtime code:
+
+- The 22-case permissions matrix explicitly requests the expanded manifest,
+  enables a connector before testing its tool rules, and keeps its loopback
+  allowance scoped through dispatch. Default deny still hides every tool from
+  that connector and makes zero backend calls; native builtins remain visible.
+- Search savings accounts for the native connection builtin alongside the three
+  existing meta tools, while retaining the exact savings-row assertions.
+- Application test pools allow four connections: lifecycle routes hold a
+  transaction while another native helper queries the pool. A one-connection
+  fixture starves itself until its acquire timeout. Admin pools remain at one.
+- Routing fixtures insert the real user their test credential names before
+  asserting request/routing outcomes. This does not bypass authentication.
+- Hours fixtures choose PostgreSQL's microsecond timestamp precision before
+  insertion, preserving strict equality assertions.
+- MAF flow-guard fixtures reuse the configured Redis fixture URL instead of
+  reaching an unrelated hardcoded localhost port.
+- Streamed dispatch fixtures consume the response before asserting the wake and
+  additionally reject an error frame.
+- Approval mocks use the actual `/v1/chat/completions` path. Their required call,
+  pause/resume and result assertions remain in place.
+
+`.github/workflows/nanda-native-qualification.yml` runs these native fixtures
+with pinned loopback services, no model credentials and no ignored-test override.
+For the local command above, include `--test mcp_permissions_v2`; the separate
+savings command is:
+
+```sh
+cargo test --locked -p nasiko-mcp-gateway --test tool_search_savings -- --test-threads=1
+```
+
+A proper full workspace harness also supplies `TEST_PG_ADMIN_URL` and
+`MAF_WORKER_TEST_REDIS_URL` explicitly and migrates the database named by
+`DATABASE_URL`. The standard server harness creates its own migrated scratch
+DBs; some unit tests instead use that shared base database. The cold-store test
+also requires its declared S3 bucket. Correcting those setup requirements does
+not erase the failed raw run or establish that other failed targets pass.
+
+Local follow-up validation on 2026-12-17: the seven server fixture suites passed
+111 tests (3 existing model-dependent cases ignored); the two MAF seam suites
+and worker suite passed 25; search savings passed 3. The earlier standalone
+MCP round-trip/access-default run also passed 4. Runtime, permission, signing and
+wire-format implementation were unchanged by this fixture follow-up. Exact-head
+CI and the combined contribution stack remain separate checks.

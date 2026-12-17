@@ -165,7 +165,7 @@ async fn hitl_pause_persists_request_and_emits_awaiting_human_event() {
     );
     let mut llm_mock_server = mockito::Server::new_async().await;
     let llm_mock = llm_mock_server
-        .mock("POST", "/chat/completions")
+        .mock("POST", "/v1/chat/completions")
         .with_status(200)
         .with_body(streaming_tool_call_chunk(&tool_name, "please open a PR"))
         .expect(1)
@@ -333,7 +333,7 @@ async fn hitl_pause_duplicate_for_same_task_is_idempotent_not_a_failure() {
     );
     let mut llm_mock_server = mockito::Server::new_async().await;
     let llm_mock = llm_mock_server
-        .mock("POST", "/chat/completions")
+        .mock("POST", "/v1/chat/completions")
         .with_status(200)
         .with_body(streaming_tool_call_chunk(&tool_name, "please open a PR"))
         .expect(1)
@@ -465,7 +465,7 @@ async fn hitl_resolve_resumes_sub_agent_then_triggers_new_orchestrator_turn() {
     let mut llm_mock_server = mockito::Server::new_async().await;
     // First call: turn 0 of the original request — plans the delegation.
     let llm_tool_call_mock = llm_mock_server
-        .mock("POST", "/chat/completions")
+        .mock("POST", "/v1/chat/completions")
         .match_body(mockito::Matcher::Regex("please help with the repo".into()))
         .with_status(200)
         .with_body(streaming_tool_call_chunk(&tool_name, "please open a PR"))
@@ -475,7 +475,7 @@ async fn hitl_resolve_resumes_sub_agent_then_triggers_new_orchestrator_turn() {
     // Second call: turn 0 of the *resumed* orchestrator turn — the continuation message
     // (`trigger_new_orchestrator_turn`'s own text) names the sub-agent's reply.
     let llm_final_answer_mock = llm_mock_server
-        .mock("POST", "/chat/completions")
+        .mock("POST", "/v1/chat/completions")
         .match_body(mockito::Matcher::Regex("PR opened at #42".into()))
         .with_status(200)
         .with_body(streaming_text_chunk("The pull request is now open."))

@@ -215,9 +215,7 @@ impl MafRun {
                 "fake-model".into(),
             ),
             flow_guard: Arc::new(nasiko_flow::FlowGuard::new(
-                nasiko_redis::SharedRedis::new(
-                    redis::Client::open("redis://127.0.0.1:6379").unwrap(),
-                ),
+                nasiko_redis::SharedRedis::new(redis::Client::open(common::redis_url()).unwrap()),
                 nasiko_flow::FlowConfig::default(),
             )),
             meter: Arc::new(Unmetered),

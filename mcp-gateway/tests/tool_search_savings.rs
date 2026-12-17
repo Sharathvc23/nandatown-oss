@@ -180,10 +180,27 @@ async fn a_search_listing_writes_what_it_left_out() {
     let listed = res["result"]["tools"].as_array().expect("a tool list");
     assert_eq!(
         listed.len(),
-        4,
-        "one match plus the three meta-tools: {res}"
+        5,
+        "one match, three meta-tools and the native connection builtin: {res}"
     );
 
+    let names: Vec<_> = listed.iter().map(|v| v["name"].as_str().unwrap()).collect();
+    for builtin in [
+        "nasiko_search_tools",
+        "nasiko_call_tool",
+        "recover_compressed",
+        "nasiko_connect_toolkit",
+    ] {
+        assert!(names.contains(&builtin), "missing {builtin}: {names:?}");
+    }
+    let expected = format!(
+        "{}__create_note",
+        nasiko_mcp_gateway::types::connector_prefix(connector_id)
+    );
+    assert!(
+        names.contains(&expected.as_str()),
+        "the selected provider tool is still listed"
+    );
     let rows = savings_rows(&db.state.db, "tool_search").await;
     let [(program, before, after, saved, model, row_flow, estimated)] = rows.as_slice() else {
         panic!("expected one tool_search row, got {rows:?}");

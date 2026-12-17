@@ -18,7 +18,7 @@ fn pg_admin_url() -> String {
         .unwrap_or_else(|_| "postgres://nasiko:nasiko@localhost:5432/nasiko_dev".into())
 }
 
-fn redis_url() -> String {
+pub fn redis_url() -> String {
     std::env::var("TEST_REDIS_URL").unwrap_or_else(|_| "redis://localhost:6379".into())
 }
 
@@ -573,7 +573,7 @@ pub struct TestServer {
     admin_pool: PgPool,
 }
 
-/// Single-connection pool options used throughout tests.
+/// Small defaults for administrative pools; app pools override the limit below.
 ///
 /// max_connections(1) keeps shared memory usage minimal — Postgres allocates
 /// DSM segments per connection for parallel workers, and a per-test admin pool
@@ -753,7 +753,12 @@ impl TestServer {
             let base = pg_admin.rsplitn(2, '/').last().unwrap_or(&pg_admin);
             format!("{base}/{db_name}")
         };
+        // Lifecycle and wake routes retain a transaction/advisory lock while
+        // other native helpers query the pool. A one-connection app pool
+        // starves those helpers until acquire_timeout, producing false 500s.
+        // Keep the admin pool at one; bound each application pool to four.
         let db = minimal_pool_opts()
+            .max_connections(4)
             .connect(&db_url)
             .await
             .expect("connect to test db");
@@ -855,7 +860,12 @@ impl TestServer {
             format!("{base}/{db_name}")
         };
 
+        // Lifecycle and wake routes retain a transaction/advisory lock while
+        // other native helpers query the pool. A one-connection app pool
+        // starves those helpers until acquire_timeout, producing false 500s.
+        // Keep the admin pool at one; bound each application pool to four.
         let db = minimal_pool_opts()
+            .max_connections(4)
             .connect(&db_url)
             .await
             .expect("connect to test db");

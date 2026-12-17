@@ -57,13 +57,28 @@ async fn seed_agent(server: &common::TestServer, owner: Uuid, name: &str) -> Uui
     .unwrap()
 }
 
-fn allow_private_urls() {
-    // SAFETY: serialized by `#[serial]` — same convention as mcp_connectors.rs.
-    unsafe { std::env::set_var("MCP_ALLOW_PRIVATE_URLS", "true") };
+struct PrivateUrls(Option<std::ffi::OsString>);
+impl PrivateUrls {
+    fn allow() -> Self {
+        let before = std::env::var_os("MCP_ALLOW_PRIVATE_URLS");
+        // SAFETY: every test in this binary is serialized with #[serial].
+        unsafe { std::env::set_var("MCP_ALLOW_PRIVATE_URLS", "true") };
+        Self(before)
+    }
 }
-fn disallow_private_urls() {
-    // SAFETY: serialized by `#[serial]`.
-    unsafe { std::env::remove_var("MCP_ALLOW_PRIVATE_URLS") };
+impl Drop for PrivateUrls {
+    fn drop(&mut self) {
+        // SAFETY: the guard drops before the serialized test releases its lock.
+        unsafe {
+            match &self.0 {
+                Some(v) => std::env::set_var("MCP_ALLOW_PRIVATE_URLS", v),
+                None => std::env::remove_var("MCP_ALLOW_PRIVATE_URLS"),
+            }
+        }
+    }
+}
+async fn manifest_server() -> common::TestServer {
+    common::TestServer::start_with(|cfg| cfg.mcp_tool_search_mode = "none".into()).await
 }
 
 // ─── stub MCP backend ────────────────────────────────────────────────────────
@@ -127,6 +142,7 @@ async fn start_stub_backend() -> (String, CallLog) {
 /// its deploy-time gateway token and the traceparent of a live flow it
 /// participates in.
 struct Fixture {
+    _private: PrivateUrls,
     owner_id: String,
     agent_id: Uuid,
     connector_id: Uuid,
@@ -140,7 +156,7 @@ async fn setup_fixture(server: &common::TestServer) -> Fixture {
     let (owner_id, owner_uuid) = init_admin(server).await;
     let agent_id = seed_agent(server, owner_uuid, "matrix-agent").await;
 
-    allow_private_urls();
+    let _private = PrivateUrls::allow();
     let (backend_url, calls) = start_stub_backend().await;
     let res = common::as_superuser(
         server.client.post(server.url("/api/mcp/connectors")),
@@ -158,12 +174,12 @@ async fn setup_fixture(server: &common::TestServer) -> Fixture {
             .unwrap(),
     )
     .unwrap();
-    disallow_private_urls();
 
     let token = common::mint_gateway_token(&server.db, agent_id).await;
     let (_flow_id, traceparent) = common::open_flow(&server.db, owner_uuid, agent_id).await;
     let prefix = connector_prefix(connector_id);
     Fixture {
+        _private,
         owner_id,
         agent_id,
         connector_id,
@@ -256,7 +272,7 @@ impl Fixture {
 #[tokio::test]
 #[serial]
 async fn default_allow_lists_connector_enabled() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let cid = seed_connector(&server, admin_uuid, "perm-tool").await;
     let agent_id = seed_agent(&server, admin_uuid, "perm-agent").await;
@@ -290,7 +306,7 @@ async fn default_allow_lists_connector_enabled() {
 #[tokio::test]
 #[serial]
 async fn disable_connector_persists_and_lists() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let cid = seed_connector(&server, admin_uuid, "dis-tool").await;
     let agent_id = seed_agent(&server, admin_uuid, "dis-agent").await;
@@ -336,7 +352,7 @@ async fn disable_connector_persists_and_lists() {
 #[tokio::test]
 #[serial]
 async fn enabling_a_never_synced_connector_fills_its_tool_catalog() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     // The fixture registers the connector through the real route, which never
     // fetches tools — the catalog starts empty.
     let fx = setup_fixture(&server).await;
@@ -372,7 +388,7 @@ async fn enabling_a_never_synced_connector_fills_its_tool_catalog() {
 #[tokio::test]
 #[serial]
 async fn tool_rules_bulk_update_list_and_reset() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let cid = seed_connector(&server, admin_uuid, "tr-tool").await;
     let agent_id = seed_agent(&server, admin_uuid, "tr-agent").await;
@@ -457,7 +473,7 @@ async fn tool_rules_bulk_update_list_and_reset() {
 #[tokio::test]
 #[serial]
 async fn toggle_preserves_existing_tool_rules() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let cid = seed_connector(&server, admin_uuid, "pre-tool").await;
     let agent_id = seed_agent(&server, admin_uuid, "pre-agent").await;
@@ -513,7 +529,7 @@ async fn toggle_preserves_existing_tool_rules() {
 #[tokio::test]
 #[serial]
 async fn permissions_require_manage_agent() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     // Agent owned by admin; a different member must be forbidden.
     let member = common::as_superuser(
@@ -551,11 +567,11 @@ async fn permissions_require_manage_agent() {
 #[tokio::test]
 #[serial]
 async fn list_connector_tools_syncs_and_shows_default_allow_stance() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let agent_id = seed_agent(&server, admin_uuid, "lct-agent").await;
 
-    allow_private_urls();
+    let _private = PrivateUrls::allow();
     let (backend_url, _calls) = start_stub_backend().await;
     let res = common::as_superuser(
         server.client.post(server.url("/api/mcp/connectors")),
@@ -572,7 +588,6 @@ async fn list_connector_tools_syncs_and_shows_default_allow_stance() {
             .unwrap(),
     )
     .unwrap();
-    disallow_private_urls();
 
     // No catalog rows yet — the endpoint must sync live from the backend.
     let empty: i64 =
@@ -618,7 +633,7 @@ async fn list_connector_tools_syncs_and_shows_default_allow_stance() {
 #[tokio::test]
 #[serial]
 async fn list_connector_tools_empty_catalog_when_backend_has_no_tools() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let agent_id = seed_agent(&server, admin_uuid, "lct-empty-agent").await;
 
@@ -626,7 +641,7 @@ async fn list_connector_tools_empty_catalog_when_backend_has_no_tools() {
         let id = body.get("id").cloned().unwrap_or(Value::Null);
         Json(json!({"jsonrpc": "2.0", "id": id, "result": {"tools": []}}))
     }
-    allow_private_urls();
+    let _private = PrivateUrls::allow();
     let app = Router::new().route("/", post(handle_empty));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -650,7 +665,6 @@ async fn list_connector_tools_empty_catalog_when_backend_has_no_tools() {
             .unwrap(),
     )
     .unwrap();
-    disallow_private_urls();
 
     let body: Value = common::as_superuser(
         server.client.get(server.url(&format!(
@@ -677,7 +691,7 @@ async fn list_connector_tools_empty_catalog_when_backend_has_no_tools() {
 #[tokio::test]
 #[serial]
 async fn list_connector_tools_requires_manage_agent() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let cid = seed_connector(&server, admin_uuid, "lct-forbidden-tool").await;
     let agent_id = seed_agent(&server, admin_uuid, "lct-forbidden-agent").await;
@@ -720,7 +734,7 @@ async fn list_connector_tools_default_allow_with_no_access_row_at_all() {
     // A connector the agent has NEVER had any mcp_agent_connector_access row
     // for (no enable/disable toggle, no tool_rules ever written) — default-allow
     // semantics must apply cleanly, not error.
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, admin_uuid) = init_admin(&server).await;
     let cid = seed_connector(&server, admin_uuid, "lct-no-row-tool").await;
     let agent_id = seed_agent(&server, admin_uuid, "lct-no-row-agent").await;
@@ -780,30 +794,39 @@ async fn list_connector_tools_default_allow_with_no_access_row_at_all() {
 #[tokio::test]
 #[serial]
 async fn matrix_absent_access_row_is_default_deny() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
 
-    // Default-deny: no access row means the connector is disabled,
-    // so tools/list returns nothing and tools/call is denied.
+    // Default-deny hides this connector, while native builtins stay available.
     let names = fx.tools_list_names(&server).await;
     assert!(
-        names.is_empty(),
-        "no access row → connector disabled, no tools visible: {names:?}"
+        !names
+            .iter()
+            .any(|n| n.starts_with(&format!("{}__", fx.prefix))),
+        "no access row → connector disabled, no connector tools visible: {names:?}"
     );
 
+    assert!(
+        names.iter().any(|n| n == "nasiko_connect_toolkit"),
+        "native builtin remains available"
+    );
     let res = fx.call(&server, TOOL_OTHER).await;
     assert!(
         res.get("error").is_some(),
         "call must be denied when connector is disabled: {res:?}"
     );
 
+    assert!(
+        fx.calls.lock().unwrap().is_empty(),
+        "a default-denied call must never reach the backend"
+    );
     server.cleanup().await;
 }
 
 #[tokio::test]
 #[serial]
-async fn matrix_explicit_enabled_true_row_behaves_like_absent() {
-    let server = common::TestServer::start().await;
+async fn matrix_explicit_enabled_true_allows_connector() {
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
     fx.set_connector_enabled(&server, true).await;
 
@@ -826,13 +849,15 @@ async fn matrix_explicit_enabled_true_row_behaves_like_absent() {
 #[tokio::test]
 #[serial]
 async fn matrix_disabled_connector_is_denied_at_both_list_and_call() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
     fx.set_connector_enabled(&server, false).await;
 
     let names = fx.tools_list_names(&server).await;
     assert!(
-        names.is_empty(),
+        !names
+            .iter()
+            .any(|n| n.starts_with(&format!("{}__", fx.prefix))),
         "a disabled connector's tools must be hidden entirely from tools/list: {names:?}"
     );
 
@@ -853,8 +878,9 @@ async fn matrix_disabled_connector_is_denied_at_both_list_and_call() {
 #[tokio::test]
 #[serial]
 async fn matrix_exact_allow_rule() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
+    fx.set_connector_enabled(&server, true).await;
     fx.set_tool_rules(&server, vec![(fx.connector_id, TOOL_SEND, "allow")])
         .await;
 
@@ -874,8 +900,9 @@ async fn matrix_exact_allow_rule() {
 #[tokio::test]
 #[serial]
 async fn matrix_exact_block_rule() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
+    fx.set_connector_enabled(&server, true).await;
     fx.set_tool_rules(&server, vec![(fx.connector_id, TOOL_SEND, "block")])
         .await;
 
@@ -911,8 +938,9 @@ async fn matrix_exact_block_rule() {
 #[tokio::test]
 #[serial]
 async fn matrix_exact_ask_rule() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
+    fx.set_connector_enabled(&server, true).await;
     fx.set_tool_rules(&server, vec![(fx.connector_id, TOOL_SEND, "ask")])
         .await;
 
@@ -936,8 +964,9 @@ async fn matrix_exact_ask_rule() {
 #[tokio::test]
 #[serial]
 async fn matrix_wildcard_allow_rule() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
+    fx.set_connector_enabled(&server, true).await;
     fx.set_tool_rules(&server, vec![(fx.connector_id, "SEND_*", "allow")])
         .await;
 
@@ -953,8 +982,9 @@ async fn matrix_wildcard_allow_rule() {
 #[tokio::test]
 #[serial]
 async fn matrix_wildcard_block_rule() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
+    fx.set_connector_enabled(&server, true).await;
     fx.set_tool_rules(&server, vec![(fx.connector_id, "SEND_*", "block")])
         .await;
 
@@ -971,8 +1001,9 @@ async fn matrix_wildcard_block_rule() {
 #[tokio::test]
 #[serial]
 async fn matrix_overlapping_allow_and_block_block_wins() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
+    fx.set_connector_enabled(&server, true).await;
     fx.set_tool_rules(
         &server,
         vec![
@@ -1012,7 +1043,7 @@ async fn matrix_overlapping_allow_and_block_block_wins() {
 #[tokio::test]
 #[serial]
 async fn matrix_rule_scoped_to_different_connector_does_not_leak() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let fx = setup_fixture(&server).await;
 
     // Enable the fixture connector so its tools are visible.
@@ -1057,7 +1088,7 @@ async fn matrix_rule_scoped_to_different_connector_does_not_leak() {
 #[tokio::test]
 #[serial]
 async fn tool_block_set_by_one_manager_is_seen_by_a_different_manager() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, _) = init_admin(&server).await;
     let owner = common::as_superuser(
         server.client.post(server.url("/api/users")),
@@ -1078,7 +1109,7 @@ async fn tool_block_set_by_one_manager_is_seen_by_a_different_manager() {
     // bypass in `can_manage_agent`) can manage it; two distinct callers.
     let agent_id = seed_agent(&server, owner_uuid, "shared-agent").await;
 
-    allow_private_urls();
+    let _private = PrivateUrls::allow();
     let (backend_url, _calls) = start_stub_backend().await;
     let res = common::as_member(
         server.client.post(server.url("/api/mcp/connectors")),
@@ -1096,7 +1127,6 @@ async fn tool_block_set_by_one_manager_is_seen_by_a_different_manager() {
             .unwrap(),
     )
     .unwrap();
-    disallow_private_urls();
 
     // Share publicly so the admin — a different manager who doesn't own this
     // connector — also passes the Layer-1 reachability check. Only an admin may
@@ -1158,7 +1188,7 @@ async fn tool_block_set_by_one_manager_is_seen_by_a_different_manager() {
 #[tokio::test]
 #[serial]
 async fn connector_disabled_by_one_manager_is_seen_by_a_different_manager() {
-    let server = common::TestServer::start().await;
+    let server = manifest_server().await;
     let (admin_id, _) = init_admin(&server).await;
     let owner = common::as_superuser(
         server.client.post(server.url("/api/users")),

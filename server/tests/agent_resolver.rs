@@ -232,6 +232,9 @@ async fn dispatch_by_name_wakes_a_parked_agent() {
     .unwrap();
 
     assert!(res.status().is_success(), "{}", res.status());
+    // message/stream work runs while its response body is polled.
+    let body = res.text().await.unwrap();
+    assert!(!body.contains("\"error\":"), "stream refused: {body}");
     assert_eq!(wake.woken_count(agent), 1);
     assert_eq!(
         status_and_last_request(&server, agent).await,
