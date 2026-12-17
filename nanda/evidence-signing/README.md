@@ -14,7 +14,11 @@ It is additive and is not wired into every platform authentication path.
 Optional signed COSE export/import is implemented in `cose`: `export_cose`
 requires the held signer's key, and `verify_cose` preserves the original payload
 and protected bytes. See [the wire contract and limits](../../docs/NANDA_EVIDENCE_EXPORT.md).
-Native authenticated binding and task-workflow integration remain unfinished.
+Native authenticated task binding and encrypted storage integration are
+implemented in companion [PR #43](https://github.com/projnanda/nandatown-oss/pull/43).
+That opt-in adapter consumes this verifier with existing native authentication
+and independently held operator pins. Its tests qualify the selected task
+profile; native identity/key-store work in #39 remains separate.
 
 ```rust
 use nanda_evidence_signing::{Algorithm, PinnedKey, Proof};
