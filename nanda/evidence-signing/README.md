@@ -11,6 +11,11 @@ is 0.5.0-alpha.1, with that same status upstream. This contribution provides
 interoperability code and tests, not production cryptographic assurance.
 It is additive and is not wired into every platform authentication path.
 
+Optional signed COSE export/import is implemented in `cose`: `export_cose`
+requires the held signer's key, and `verify_cose` preserves the original payload
+and protected bytes. See [the wire contract and limits](../../docs/NANDA_EVIDENCE_EXPORT.md).
+Native authenticated binding and task-workflow integration remain unfinished.
+
 ```rust
 use nanda_evidence_signing::{Algorithm, PinnedKey, Proof};
 

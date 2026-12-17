@@ -7,6 +7,8 @@
 
 use sm_signing::{Fetcher, Relationship, SigAlg, resolve_key, verifier_for_key};
 
+pub mod cose;
+
 /// Maximum opaque payload size accepted by this profile.
 pub const MAX_PAYLOAD_BYTES: usize = 1024 * 1024;
 
@@ -76,10 +78,20 @@ impl PinnedKey {
         proof: Proof<'a>,
         fetch: Option<Fetcher<'_>>,
     ) -> Result<VerifiedBytes<'a>, Refusal> {
+        self.verify_bounded(expected_native_agent, proof, fetch, MAX_PAYLOAD_BYTES)
+    }
+
+    fn verify_bounded<'a>(
+        &self,
+        expected_native_agent: &str,
+        proof: Proof<'a>,
+        fetch: Option<Fetcher<'_>>,
+        max_bytes: usize,
+    ) -> Result<VerifiedBytes<'a>, Refusal> {
         if proof.algorithm != SigAlg::Ed25519 {
             return Err(Refusal::Algorithm);
         }
-        if proof.payload.len() > MAX_PAYLOAD_BYTES || proof.signature.len() != 64 {
+        if proof.payload.len() > max_bytes || proof.signature.len() != 64 {
             return Err(Refusal::Malformed);
         }
         if expected_native_agent != self.native_agent_id
