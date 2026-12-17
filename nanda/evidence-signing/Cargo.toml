@@ -1,0 +1,12 @@
+[package]
+name = "nanda-evidence-signing"
+description = "Opt-in exact-byte evidence verification with explicitly pinned native agent/key bindings"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+sm-signing = { workspace = true }
+
+[dev-dependencies]
+hex = { workspace = true }
+serde_json = { workspace = true }

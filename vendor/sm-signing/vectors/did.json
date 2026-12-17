@@ -1,0 +1,551 @@
+{
+ "format": "sm-signing-vectors/1",
+ "kind": "did",
+ "description": "DID resolution (SPEC \u00a710). 'web-url': did_web_url(did) equals 'url', or raises invalid-did when 'url' is null. 'resolve': resolve_key(did_url, relationship) with a fetcher that returns 'document_json' as UTF-8 for exactly 'url' (no fetcher is needed when 'document_json' is absent); compare the resolved key with 'expected', or the error code with 'expected.error'.",
+ "cases": [
+  {
+   "id": "web-url-domain",
+   "op": "web-url",
+   "did": "did:web:example.com",
+   "url": "https://example.com/.well-known/did.json"
+  },
+  {
+   "id": "web-url-port",
+   "op": "web-url",
+   "did": "did:web:example.com%3A8443",
+   "url": "https://example.com:8443/.well-known/did.json"
+  },
+  {
+   "id": "web-url-path",
+   "op": "web-url",
+   "did": "did:web:example.com:user:alice",
+   "url": "https://example.com/user/alice/did.json"
+  },
+  {
+   "id": "web-url-percent-escape-in-path",
+   "op": "web-url",
+   "did": "did:web:example.com:a%20b",
+   "url": "https://example.com/a%20b/did.json"
+  },
+  {
+   "id": "web-url-punycode-host",
+   "op": "web-url",
+   "did": "did:web:xn--bcher-kva.example",
+   "url": "https://xn--bcher-kva.example/.well-known/did.json"
+  },
+  {
+   "id": "web-url-upper-case-host",
+   "op": "web-url",
+   "did": "did:web:Example.com",
+   "url": null
+  },
+  {
+   "id": "web-url-single-label-host",
+   "op": "web-url",
+   "did": "did:web:localhost",
+   "url": null
+  },
+  {
+   "id": "web-url-ipv4-host",
+   "op": "web-url",
+   "did": "did:web:127.0.0.1",
+   "url": null
+  },
+  {
+   "id": "web-url-port-zero",
+   "op": "web-url",
+   "did": "did:web:example.com%3A0",
+   "url": null
+  },
+  {
+   "id": "web-url-port-too-large",
+   "op": "web-url",
+   "did": "did:web:example.com%3A65536",
+   "url": null
+  },
+  {
+   "id": "web-url-port-leading-zero",
+   "op": "web-url",
+   "did": "did:web:example.com%3A080",
+   "url": null
+  },
+  {
+   "id": "web-url-dot-dot-segment",
+   "op": "web-url",
+   "did": "did:web:example.com:..",
+   "url": null
+  },
+  {
+   "id": "web-url-lower-case-escape",
+   "op": "web-url",
+   "did": "did:web:example.com:a%2fb",
+   "url": null
+  },
+  {
+   "id": "web-url-empty-segment",
+   "op": "web-url",
+   "did": "did:web:example.com::a",
+   "url": null
+  },
+  {
+   "id": "web-url-fragment",
+   "op": "web-url",
+   "did": "did:web:example.com#key-1",
+   "url": null
+  },
+  {
+   "id": "web-url-label-starts-with-hyphen",
+   "op": "web-url",
+   "did": "did:web:-a.example",
+   "url": null
+  },
+  {
+   "id": "web-url-empty-label",
+   "op": "web-url",
+   "did": "did:web:a..example",
+   "url": null
+  },
+  {
+   "id": "web-url-empty",
+   "op": "web-url",
+   "did": "did:web:",
+   "url": null
+  },
+  {
+   "id": "web-url-non-ascii-host",
+   "op": "web-url",
+   "did": "did:web:b\u00fccher.example",
+   "url": null
+  },
+  {
+   "id": "web-url-port-443-is-the-default",
+   "op": "web-url",
+   "did": "did:web:example.com%3A443",
+   "url": null
+  },
+  {
+   "id": "web-url-escaped-dot-dot",
+   "op": "web-url",
+   "did": "did:web:example.com:a:%2E%2E:b",
+   "url": null
+  },
+  {
+   "id": "web-url-escaped-dot",
+   "op": "web-url",
+   "did": "did:web:example.com:%2E",
+   "url": null
+  },
+  {
+   "id": "web-url-escaped-slash",
+   "op": "web-url",
+   "did": "did:web:example.com:a%2Fb",
+   "url": null
+  },
+  {
+   "id": "web-url-escaped-unreserved-letter",
+   "op": "web-url",
+   "did": "did:web:example.com:%75ser",
+   "url": null
+  },
+  {
+   "id": "web-url-escaped-tilde",
+   "op": "web-url",
+   "did": "did:web:example.com:%7Ealice",
+   "url": null
+  },
+  {
+   "id": "web-url-escape-of-a-reserved-byte",
+   "op": "web-url",
+   "did": "did:web:example.com:a%3Ab",
+   "url": "https://example.com/a%3Ab/did.json"
+  },
+  {
+   "id": "web-url-escape-of-a-non-ascii-byte",
+   "op": "web-url",
+   "did": "did:web:example.com:%C3%BC",
+   "url": "https://example.com/%C3%BC/did.json"
+  },
+  {
+   "id": "resolve-did-key",
+   "op": "resolve",
+   "did_url": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd",
+   "relationship": "assertionMethod",
+   "expected": {
+    "id": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd#z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd",
+    "controller": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd",
+    "alg": "ed25519",
+    "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+   }
+  },
+  {
+   "id": "resolve-did-key-with-its-fragment",
+   "op": "resolve",
+   "did_url": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd#z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd",
+   "relationship": "assertionMethod",
+   "expected": {
+    "id": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd#z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd",
+    "controller": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd",
+    "alg": "ed25519",
+    "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+   }
+  },
+  {
+   "id": "resolve-did-key-other-fragment",
+   "op": "resolve",
+   "did_url": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd#key-1",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "key-not-found"
+   }
+  },
+  {
+   "id": "resolve-did-key-ml-dsa",
+   "op": "resolve",
+   "did_url": "did:key:z4sdc2RCHPizUfjxUuo5ED6Zy1YffQ7pAHGA35oPE61e3R5oZ3FxXn8aTtP7FpBUPAuFy6eXdxEJitMwpZ4FZtBzDkDDNyifgxvd77nvSCsuTvFHj5v1cH9KsqLzx45sHDYR9e8gezdGkSacJXPums1jJH2yxof5U8Tk5KBBAx3XhWnTqGWa747smWs8bLgoiCmpSbKBQs7tjsYy7m6F5kahWygXRUY8kQEa5fkJLm6g1K46sCgG6nC5U936Vu4PQ1nbNnmCPBVXSDkjCe5RFP756q8k6BtPb9DVj1swZve1oaJDRca4o6vJkkrqsdr4aPJybbGhYrPnZeA1Ccd3AAsaeuCaN8uZid78kZ3ghPbaL8ZBstdEUrzG8fPJrTunnp1kFWDsf97eenNA1aKKms58dFLaCPUW1bxN9gr81nZVPtTF8PJscEGNdGRoGCa4zwF7S7iytU2yDDyKRSRg7ptbeN19cFuDLHqwKerLCTp7CbP8DeCQ9CHHrWcW1dZBRzYVRrUFAmN9YYvu8y2PjLnW185w4HXMR2QddbGMuWM5BfsC5oCtZaa18X2qtxLGW9EiSXqodi2EXnUieuwVYjzFYCRkrYiAfAc1mm68DRsHazBrUTSe6zqzzYXPxowPP1mZccsdjNznCEDJqVXcAf6EvamqvcmWHy8HoinLsmyDNRL98zQ9sDSmzatZaRg8bSoXMzEupVZuiDSWzHKByWCBGiiYUoZn3zaGWJK4Hndm1snNd4xbJV5hnHxUfDYEJ9D2AiJLfvF5pjdH6uNPuuqCGu2XU7heAXeKPprVpXgwjRxwaderV9YEMop6ihuB59RkrvJtxXyjMBKLnvKh2hTWMr9jD39gLFe4LHqDFge3qoKk6EehdGMGkBeDRFYZP8TsjHvG6Pwjb73dNYdfDH2871cF4Z4WoQox2Pns2DJUETqV8LmBLdGT3mWBqs8aM9s9kdLfT2KRbwzuXTaftyQHwBHEuB9R7PGfqrGgh8GYQUNQs16VtSbH2Fd9GD4eQMdAha8m9PJ3RxuYoz3XSneyuei7Y9fBoytGcugY9xRUQFr2BgKotWGH4ZjLZbZZGPwzYeUuoPWfzcGpCNtYEoRCYRxrNRQxEudQSxwweGWbxCRo2a7hJQV1uihgYbgAa4a9HAhRhTi4jJfA33qmpwgKA4LBChzQixoraw2bsxjeCRDTu4FKBwMXPTSnUZNvvnFMVDqCJ6bGUac4hUfXuYgijFp39HatqbMAexEcFFe29hwreXTmVyksv7h2Fp4DZYencxGQqw4tLvenZo7wJFbNwAMDWHeq3Uj3ctWspcZhmCiJFy1kLSouh9LrsKPoSMbAdp6z1SeznMxM8UWiCt21oWbhpkf9Susdb6auX5YcQoxHVCG2XsEv1XBXPiJKwnm1tGtM1hxsMCy4EnWNFPUGmUshKHH3aCwPXsiyYwYGL54c4NJRfhoyKDhS2q3zuEbgVkvcYEM8FPKbRK1n4XthviXRKkwFDH1ThTVf4FNEp1kiqFm6kXUmThEAdETzHFF8NsejSxYAUWh7ne1UfaeBwnwqq3emKomQcGo4JhnZ4VAh5x6NJLKEDLZ7ShA52e44wdU7BLVtUDNvK7jfJNqTgCuH2Q981eagAkfn296tfWLGdRj6Eo4zJscfCxxz1uKFGUQj7A6QctoU4ndczYu71YweLTv8Kj5NXxxfGqVAm1M4VLtNDdhhGmkAFT9BeRArsq2zewEQQoBMy1NMLEPdfeux4dcmgoW7sDw715cuKf9y2BPSEZz8yP2aSWkokRGH",
+   "relationship": "authentication",
+   "expected": {
+    "id": "did:key:z4sdc2RCHPizUfjxUuo5ED6Zy1YffQ7pAHGA35oPE61e3R5oZ3FxXn8aTtP7FpBUPAuFy6eXdxEJitMwpZ4FZtBzDkDDNyifgxvd77nvSCsuTvFHj5v1cH9KsqLzx45sHDYR9e8gezdGkSacJXPums1jJH2yxof5U8Tk5KBBAx3XhWnTqGWa747smWs8bLgoiCmpSbKBQs7tjsYy7m6F5kahWygXRUY8kQEa5fkJLm6g1K46sCgG6nC5U936Vu4PQ1nbNnmCPBVXSDkjCe5RFP756q8k6BtPb9DVj1swZve1oaJDRca4o6vJkkrqsdr4aPJybbGhYrPnZeA1Ccd3AAsaeuCaN8uZid78kZ3ghPbaL8ZBstdEUrzG8fPJrTunnp1kFWDsf97eenNA1aKKms58dFLaCPUW1bxN9gr81nZVPtTF8PJscEGNdGRoGCa4zwF7S7iytU2yDDyKRSRg7ptbeN19cFuDLHqwKerLCTp7CbP8DeCQ9CHHrWcW1dZBRzYVRrUFAmN9YYvu8y2PjLnW185w4HXMR2QddbGMuWM5BfsC5oCtZaa18X2qtxLGW9EiSXqodi2EXnUieuwVYjzFYCRkrYiAfAc1mm68DRsHazBrUTSe6zqzzYXPxowPP1mZccsdjNznCEDJqVXcAf6EvamqvcmWHy8HoinLsmyDNRL98zQ9sDSmzatZaRg8bSoXMzEupVZuiDSWzHKByWCBGiiYUoZn3zaGWJK4Hndm1snNd4xbJV5hnHxUfDYEJ9D2AiJLfvF5pjdH6uNPuuqCGu2XU7heAXeKPprVpXgwjRxwaderV9YEMop6ihuB59RkrvJtxXyjMBKLnvKh2hTWMr9jD39gLFe4LHqDFge3qoKk6EehdGMGkBeDRFYZP8TsjHvG6Pwjb73dNYdfDH2871cF4Z4WoQox2Pns2DJUETqV8LmBLdGT3mWBqs8aM9s9kdLfT2KRbwzuXTaftyQHwBHEuB9R7PGfqrGgh8GYQUNQs16VtSbH2Fd9GD4eQMdAha8m9PJ3RxuYoz3XSneyuei7Y9fBoytGcugY9xRUQFr2BgKotWGH4ZjLZbZZGPwzYeUuoPWfzcGpCNtYEoRCYRxrNRQxEudQSxwweGWbxCRo2a7hJQV1uihgYbgAa4a9HAhRhTi4jJfA33qmpwgKA4LBChzQixoraw2bsxjeCRDTu4FKBwMXPTSnUZNvvnFMVDqCJ6bGUac4hUfXuYgijFp39HatqbMAexEcFFe29hwreXTmVyksv7h2Fp4DZYencxGQqw4tLvenZo7wJFbNwAMDWHeq3Uj3ctWspcZhmCiJFy1kLSouh9LrsKPoSMbAdp6z1SeznMxM8UWiCt21oWbhpkf9Susdb6auX5YcQoxHVCG2XsEv1XBXPiJKwnm1tGtM1hxsMCy4EnWNFPUGmUshKHH3aCwPXsiyYwYGL54c4NJRfhoyKDhS2q3zuEbgVkvcYEM8FPKbRK1n4XthviXRKkwFDH1ThTVf4FNEp1kiqFm6kXUmThEAdETzHFF8NsejSxYAUWh7ne1UfaeBwnwqq3emKomQcGo4JhnZ4VAh5x6NJLKEDLZ7ShA52e44wdU7BLVtUDNvK7jfJNqTgCuH2Q981eagAkfn296tfWLGdRj6Eo4zJscfCxxz1uKFGUQj7A6QctoU4ndczYu71YweLTv8Kj5NXxxfGqVAm1M4VLtNDdhhGmkAFT9BeRArsq2zewEQQoBMy1NMLEPdfeux4dcmgoW7sDw715cuKf9y2BPSEZz8yP2aSWkokRGH#z4sdc2RCHPizUfjxUuo5ED6Zy1YffQ7pAHGA35oPE61e3R5oZ3FxXn8aTtP7FpBUPAuFy6eXdxEJitMwpZ4FZtBzDkDDNyifgxvd77nvSCsuTvFHj5v1cH9KsqLzx45sHDYR9e8gezdGkSacJXPums1jJH2yxof5U8Tk5KBBAx3XhWnTqGWa747smWs8bLgoiCmpSbKBQs7tjsYy7m6F5kahWygXRUY8kQEa5fkJLm6g1K46sCgG6nC5U936Vu4PQ1nbNnmCPBVXSDkjCe5RFP756q8k6BtPb9DVj1swZve1oaJDRca4o6vJkkrqsdr4aPJybbGhYrPnZeA1Ccd3AAsaeuCaN8uZid78kZ3ghPbaL8ZBstdEUrzG8fPJrTunnp1kFWDsf97eenNA1aKKms58dFLaCPUW1bxN9gr81nZVPtTF8PJscEGNdGRoGCa4zwF7S7iytU2yDDyKRSRg7ptbeN19cFuDLHqwKerLCTp7CbP8DeCQ9CHHrWcW1dZBRzYVRrUFAmN9YYvu8y2PjLnW185w4HXMR2QddbGMuWM5BfsC5oCtZaa18X2qtxLGW9EiSXqodi2EXnUieuwVYjzFYCRkrYiAfAc1mm68DRsHazBrUTSe6zqzzYXPxowPP1mZccsdjNznCEDJqVXcAf6EvamqvcmWHy8HoinLsmyDNRL98zQ9sDSmzatZaRg8bSoXMzEupVZuiDSWzHKByWCBGiiYUoZn3zaGWJK4Hndm1snNd4xbJV5hnHxUfDYEJ9D2AiJLfvF5pjdH6uNPuuqCGu2XU7heAXeKPprVpXgwjRxwaderV9YEMop6ihuB59RkrvJtxXyjMBKLnvKh2hTWMr9jD39gLFe4LHqDFge3qoKk6EehdGMGkBeDRFYZP8TsjHvG6Pwjb73dNYdfDH2871cF4Z4WoQox2Pns2DJUETqV8LmBLdGT3mWBqs8aM9s9kdLfT2KRbwzuXTaftyQHwBHEuB9R7PGfqrGgh8GYQUNQs16VtSbH2Fd9GD4eQMdAha8m9PJ3RxuYoz3XSneyuei7Y9fBoytGcugY9xRUQFr2BgKotWGH4ZjLZbZZGPwzYeUuoPWfzcGpCNtYEoRCYRxrNRQxEudQSxwweGWbxCRo2a7hJQV1uihgYbgAa4a9HAhRhTi4jJfA33qmpwgKA4LBChzQixoraw2bsxjeCRDTu4FKBwMXPTSnUZNvvnFMVDqCJ6bGUac4hUfXuYgijFp39HatqbMAexEcFFe29hwreXTmVyksv7h2Fp4DZYencxGQqw4tLvenZo7wJFbNwAMDWHeq3Uj3ctWspcZhmCiJFy1kLSouh9LrsKPoSMbAdp6z1SeznMxM8UWiCt21oWbhpkf9Susdb6auX5YcQoxHVCG2XsEv1XBXPiJKwnm1tGtM1hxsMCy4EnWNFPUGmUshKHH3aCwPXsiyYwYGL54c4NJRfhoyKDhS2q3zuEbgVkvcYEM8FPKbRK1n4XthviXRKkwFDH1ThTVf4FNEp1kiqFm6kXUmThEAdETzHFF8NsejSxYAUWh7ne1UfaeBwnwqq3emKomQcGo4JhnZ4VAh5x6NJLKEDLZ7ShA52e44wdU7BLVtUDNvK7jfJNqTgCuH2Q981eagAkfn296tfWLGdRj6Eo4zJscfCxxz1uKFGUQj7A6QctoU4ndczYu71YweLTv8Kj5NXxxfGqVAm1M4VLtNDdhhGmkAFT9BeRArsq2zewEQQoBMy1NMLEPdfeux4dcmgoW7sDw715cuKf9y2BPSEZz8yP2aSWkokRGH",
+    "controller": "did:key:z4sdc2RCHPizUfjxUuo5ED6Zy1YffQ7pAHGA35oPE61e3R5oZ3FxXn8aTtP7FpBUPAuFy6eXdxEJitMwpZ4FZtBzDkDDNyifgxvd77nvSCsuTvFHj5v1cH9KsqLzx45sHDYR9e8gezdGkSacJXPums1jJH2yxof5U8Tk5KBBAx3XhWnTqGWa747smWs8bLgoiCmpSbKBQs7tjsYy7m6F5kahWygXRUY8kQEa5fkJLm6g1K46sCgG6nC5U936Vu4PQ1nbNnmCPBVXSDkjCe5RFP756q8k6BtPb9DVj1swZve1oaJDRca4o6vJkkrqsdr4aPJybbGhYrPnZeA1Ccd3AAsaeuCaN8uZid78kZ3ghPbaL8ZBstdEUrzG8fPJrTunnp1kFWDsf97eenNA1aKKms58dFLaCPUW1bxN9gr81nZVPtTF8PJscEGNdGRoGCa4zwF7S7iytU2yDDyKRSRg7ptbeN19cFuDLHqwKerLCTp7CbP8DeCQ9CHHrWcW1dZBRzYVRrUFAmN9YYvu8y2PjLnW185w4HXMR2QddbGMuWM5BfsC5oCtZaa18X2qtxLGW9EiSXqodi2EXnUieuwVYjzFYCRkrYiAfAc1mm68DRsHazBrUTSe6zqzzYXPxowPP1mZccsdjNznCEDJqVXcAf6EvamqvcmWHy8HoinLsmyDNRL98zQ9sDSmzatZaRg8bSoXMzEupVZuiDSWzHKByWCBGiiYUoZn3zaGWJK4Hndm1snNd4xbJV5hnHxUfDYEJ9D2AiJLfvF5pjdH6uNPuuqCGu2XU7heAXeKPprVpXgwjRxwaderV9YEMop6ihuB59RkrvJtxXyjMBKLnvKh2hTWMr9jD39gLFe4LHqDFge3qoKk6EehdGMGkBeDRFYZP8TsjHvG6Pwjb73dNYdfDH2871cF4Z4WoQox2Pns2DJUETqV8LmBLdGT3mWBqs8aM9s9kdLfT2KRbwzuXTaftyQHwBHEuB9R7PGfqrGgh8GYQUNQs16VtSbH2Fd9GD4eQMdAha8m9PJ3RxuYoz3XSneyuei7Y9fBoytGcugY9xRUQFr2BgKotWGH4ZjLZbZZGPwzYeUuoPWfzcGpCNtYEoRCYRxrNRQxEudQSxwweGWbxCRo2a7hJQV1uihgYbgAa4a9HAhRhTi4jJfA33qmpwgKA4LBChzQixoraw2bsxjeCRDTu4FKBwMXPTSnUZNvvnFMVDqCJ6bGUac4hUfXuYgijFp39HatqbMAexEcFFe29hwreXTmVyksv7h2Fp4DZYencxGQqw4tLvenZo7wJFbNwAMDWHeq3Uj3ctWspcZhmCiJFy1kLSouh9LrsKPoSMbAdp6z1SeznMxM8UWiCt21oWbhpkf9Susdb6auX5YcQoxHVCG2XsEv1XBXPiJKwnm1tGtM1hxsMCy4EnWNFPUGmUshKHH3aCwPXsiyYwYGL54c4NJRfhoyKDhS2q3zuEbgVkvcYEM8FPKbRK1n4XthviXRKkwFDH1ThTVf4FNEp1kiqFm6kXUmThEAdETzHFF8NsejSxYAUWh7ne1UfaeBwnwqq3emKomQcGo4JhnZ4VAh5x6NJLKEDLZ7ShA52e44wdU7BLVtUDNvK7jfJNqTgCuH2Q981eagAkfn296tfWLGdRj6Eo4zJscfCxxz1uKFGUQj7A6QctoU4ndczYu71YweLTv8Kj5NXxxfGqVAm1M4VLtNDdhhGmkAFT9BeRArsq2zewEQQoBMy1NMLEPdfeux4dcmgoW7sDw715cuKf9y2BPSEZz8yP2aSWkokRGH",
+    "alg": "ml-dsa-44",
+    "public_key_hex": "2064319673cfb848b61c9601a7c07a584ef8b9a9a09358c2fc999d6ce874d9cfab518b421db2150f96326458919e30882fc6e0a5c3865a71cb13d38f88d1de62711eeac366eb615c214a83e9939c8f38ca9034c0cd842a2b57287d697df1c4b063162a6e5f7cf927878a4f543167df17266777687081dab998c49c1e6861de9695ce7793161a50817d8b625bfc560d9d5a1fda79630306192e803fd4172ae195c78346f6cbfc5ef5bea567f0c1a8df3c5ce571d3a84108d0fe61290c0c63b78a01b841f0fdb2fbd7b8a84ffbdbc60562cfd32a566654a4077f9f0050b2ea9aff12cf0c0ba5a119bc7e8b0627b40fe612f39f2be17add22a9e21d1a09d780b29bb34753e472db8d5c8e32bfdb9ce259826669ef2d47c8ce87c8f01843fc5d85a94427af915a2a9bd987fa7736257aa2efbb0f93c1043037dc2ceb182bd54e744cfdad35ce1712827956647d68aa4c462ce1384fdeb071b1681f8a021e22e4c1d2f1b9dde7c7d5129cc4c6b743c6025934fd25b514386491c9f2c92fe625514523187e7ca752ff3aecc1b1765de6409efcab5527f55aba3b774f4081ee2c3c6814fb69a2b094777e9099ec3db267540753e4ff5028bb702d0337238e63d3affadb85dc0ae67bc108ca83303bb98620712c2d10401634802506229a56f8ed4dbf792fd2194761679b1a057e28899325014447ea1ca7cfcd3a8c3f0a7614ff1abd91bed407300df954b2043839fec8b04892e1f24c23c82a1b5bf1b36a51c5b85c33fc7e2f415af61101ae79c7ac476f13b60934fd0cbd65a02efcc22a33c73a06943a7c8ca2a5afa956d835da59ac97924df72b16de43598f8cf30eea0fa8ff674bbb7d71a33034ff03c0afcfe9d89cb18edd1e7c98a743303773b025135faa2579e6601db32af67077575574846e6513439a30c1d4915f8c7da3a5fcc1d9ca18f8b3d5f7ce611acc1e07727d303112c52a1712cf2a6668003006402a6b82a7a93c172afa71d76aa3d565588bef6ae20c32aaba73505da67075bb111f6520eebbb1e0820f517a8c262b077dacddc60b059c09e24abd2e1f5c32f8200075587f7227dac86c5580d35721bc999000302729aae3618c8d5bfaf2bf7b00b419efbbdef6ba87c64e26aa597e3bd2d488149aeff92ad5417ff54cae57673c38b68a74d845f53a27d95613e7d465dd17fe2aefebb771c45e04d29cdf87db58355f72914e8519338220dd48f7b85f5b9c05873bda4b57d9b683f42c3fb5ffe9a310eb951b239dddf9e083cf07cc2770e75a7c30c5aea39b95756b4dfcac9d885d5ca6d8a9a14ce37f2133ca456366e988e5b56c620d81ad6fd560aa3f29cb35f1d8a6b838b161d0a637c7bd2c1c96fe2c892567b0d08da7f12fe7aeec83a396b044ebc1f59ab9c31aa01d71709649a85afea3f11d4cdf64926bd566089abede0e13cba723b0d62036647d8875f7277e383b932b445cb3b3ac170cf08c13c17137eab32a539270952d20d8a134975e48baecfd98b84fa303322bfe3b397f67c33e1ab868b8438a2b0abb0b5ab1ad3ec486c305ca325380ab3e81a848020fbb3d205176001d98a2008ee0796741bd13c7a74c45ef127bea3424e7fe53f044d76e577d93e1792eef08f41c2ff9a3dadadec14bebae2aed5911f508becfeebeffad6e61477ec908af5367095eba0a2677fa5135ef8d1018f7a567e66cdcc51d717b0708cf4c01f103b7a0061baa5e95353865d8b852b3b250a5ca220f8a2231688977524da2c51e0c0f178e88cdb4b2c00aabaa0b89aee8204291bc83d10c7bc0cd68c7eb135aeb3447cce0a28686f33a2097921bb41ec1f8348888a326e23781d6be95bcb0fd0e"
+   }
+  },
+  {
+   "id": "resolve-did-key-small-order",
+   "op": "resolve",
+   "did_url": "did:key:z6MkeXATEjyXENzBXBxgC5EHk2JE5aqd7qMGGtDpLUH1e2Sj",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "weak-key"
+   }
+  },
+  {
+   "id": "resolve-did-key-malformed",
+   "op": "resolve",
+   "did_url": "did:key:abc",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "invalid-did"
+   }
+  },
+  {
+   "id": "resolve-unsupported-method",
+   "op": "resolve",
+   "did_url": "did:example:123",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "unsupported-method"
+   }
+  },
+  {
+   "id": "resolve-query",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example?versionId=1",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "invalid-did"
+   }
+  },
+  {
+   "id": "resolve-non-ascii",
+   "op": "resolve",
+   "did_url": "did:example:\u00e9",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "invalid-did"
+   }
+  },
+  {
+   "id": "resolve-space",
+   "op": "resolve",
+   "did_url": "did:example: 1",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "invalid-did"
+   }
+  },
+  {
+   "id": "resolve-web-upper-case",
+   "op": "resolve",
+   "did_url": "did:web:Issuer.example",
+   "relationship": "assertionMethod",
+   "expected": {
+    "error": "invalid-did"
+   }
+  },
+  {
+   "id": "resolve-web-one-key",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "id": "did:web:issuer.example#key-1",
+    "controller": "did:web:issuer.example",
+    "alg": "ed25519",
+    "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+   }
+  },
+  {
+   "id": "resolve-web-named-key",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example#key-1",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "id": "did:web:issuer.example#key-1",
+    "controller": "did:web:issuer.example",
+    "alg": "ed25519",
+    "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+   }
+  },
+  {
+   "id": "resolve-web-two-keys-unnamed",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#key-2\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6Mkgxj2R3HLtQRpPnvfvpuKEceSqf3tZHBjdmZ3fFz3JHGG\"}], \"assertionMethod\": [\"#key-1\", \"did:web:issuer.example#key-2\"]}",
+   "expected": {
+    "error": "ambiguous-key"
+   }
+  },
+  {
+   "id": "resolve-web-two-keys-absolute-reference",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example#key-2",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#key-2\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6Mkgxj2R3HLtQRpPnvfvpuKEceSqf3tZHBjdmZ3fFz3JHGG\"}], \"assertionMethod\": [\"#key-1\", \"did:web:issuer.example#key-2\"]}",
+   "expected": {
+    "id": "did:web:issuer.example#key-2",
+    "controller": "did:web:issuer.example",
+    "alg": "ed25519",
+    "public_key_hex": "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d"
+   }
+  },
+  {
+   "id": "resolve-web-unknown-fragment",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example#key-9",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#key-2\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6Mkgxj2R3HLtQRpPnvfvpuKEceSqf3tZHBjdmZ3fFz3JHGG\"}], \"assertionMethod\": [\"#key-1\", \"did:web:issuer.example#key-2\"]}",
+   "expected": {
+    "error": "key-not-found"
+   }
+  },
+  {
+   "id": "resolve-web-embedded-method",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [], \"assertionMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}]}",
+   "expected": {
+    "id": "did:web:issuer.example#key-1",
+    "controller": "did:web:issuer.example",
+    "alg": "ed25519",
+    "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+   }
+  },
+  {
+   "id": "resolve-web-ed25519-2020-type",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Ed25519VerificationKey2020\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "id": "did:web:issuer.example#key-1",
+    "controller": "did:web:issuer.example",
+    "alg": "ed25519",
+    "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+   }
+  },
+  {
+   "id": "resolve-web-ed25519-2020-type-holding-ml-dsa",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Ed25519VerificationKey2020\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z4sdc2RCHPizUfjxUuo5ED6Zy1YffQ7pAHGA35oPE61e3R5oZ3FxXn8aTtP7FpBUPAuFy6eXdxEJitMwpZ4FZtBzDkDDNyifgxvd77nvSCsuTvFHj5v1cH9KsqLzx45sHDYR9e8gezdGkSacJXPums1jJH2yxof5U8Tk5KBBAx3XhWnTqGWa747smWs8bLgoiCmpSbKBQs7tjsYy7m6F5kahWygXRUY8kQEa5fkJLm6g1K46sCgG6nC5U936Vu4PQ1nbNnmCPBVXSDkjCe5RFP756q8k6BtPb9DVj1swZve1oaJDRca4o6vJkkrqsdr4aPJybbGhYrPnZeA1Ccd3AAsaeuCaN8uZid78kZ3ghPbaL8ZBstdEUrzG8fPJrTunnp1kFWDsf97eenNA1aKKms58dFLaCPUW1bxN9gr81nZVPtTF8PJscEGNdGRoGCa4zwF7S7iytU2yDDyKRSRg7ptbeN19cFuDLHqwKerLCTp7CbP8DeCQ9CHHrWcW1dZBRzYVRrUFAmN9YYvu8y2PjLnW185w4HXMR2QddbGMuWM5BfsC5oCtZaa18X2qtxLGW9EiSXqodi2EXnUieuwVYjzFYCRkrYiAfAc1mm68DRsHazBrUTSe6zqzzYXPxowPP1mZccsdjNznCEDJqVXcAf6EvamqvcmWHy8HoinLsmyDNRL98zQ9sDSmzatZaRg8bSoXMzEupVZuiDSWzHKByWCBGiiYUoZn3zaGWJK4Hndm1snNd4xbJV5hnHxUfDYEJ9D2AiJLfvF5pjdH6uNPuuqCGu2XU7heAXeKPprVpXgwjRxwaderV9YEMop6ihuB59RkrvJtxXyjMBKLnvKh2hTWMr9jD39gLFe4LHqDFge3qoKk6EehdGMGkBeDRFYZP8TsjHvG6Pwjb73dNYdfDH2871cF4Z4WoQox2Pns2DJUETqV8LmBLdGT3mWBqs8aM9s9kdLfT2KRbwzuXTaftyQHwBHEuB9R7PGfqrGgh8GYQUNQs16VtSbH2Fd9GD4eQMdAha8m9PJ3RxuYoz3XSneyuei7Y9fBoytGcugY9xRUQFr2BgKotWGH4ZjLZbZZGPwzYeUuoPWfzcGpCNtYEoRCYRxrNRQxEudQSxwweGWbxCRo2a7hJQV1uihgYbgAa4a9HAhRhTi4jJfA33qmpwgKA4LBChzQixoraw2bsxjeCRDTu4FKBwMXPTSnUZNvvnFMVDqCJ6bGUac4hUfXuYgijFp39HatqbMAexEcFFe29hwreXTmVyksv7h2Fp4DZYencxGQqw4tLvenZo7wJFbNwAMDWHeq3Uj3ctWspcZhmCiJFy1kLSouh9LrsKPoSMbAdp6z1SeznMxM8UWiCt21oWbhpkf9Susdb6auX5YcQoxHVCG2XsEv1XBXPiJKwnm1tGtM1hxsMCy4EnWNFPUGmUshKHH3aCwPXsiyYwYGL54c4NJRfhoyKDhS2q3zuEbgVkvcYEM8FPKbRK1n4XthviXRKkwFDH1ThTVf4FNEp1kiqFm6kXUmThEAdETzHFF8NsejSxYAUWh7ne1UfaeBwnwqq3emKomQcGo4JhnZ4VAh5x6NJLKEDLZ7ShA52e44wdU7BLVtUDNvK7jfJNqTgCuH2Q981eagAkfn296tfWLGdRj6Eo4zJscfCxxz1uKFGUQj7A6QctoU4ndczYu71YweLTv8Kj5NXxxfGqVAm1M4VLtNDdhhGmkAFT9BeRArsq2zewEQQoBMy1NMLEPdfeux4dcmgoW7sDw715cuKf9y2BPSEZz8yP2aSWkokRGH\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "error": "invalid-document"
+   }
+  },
+  {
+   "id": "resolve-web-ml-dsa-key",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#pq\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z4sdc2RCHPizUfjxUuo5ED6Zy1YffQ7pAHGA35oPE61e3R5oZ3FxXn8aTtP7FpBUPAuFy6eXdxEJitMwpZ4FZtBzDkDDNyifgxvd77nvSCsuTvFHj5v1cH9KsqLzx45sHDYR9e8gezdGkSacJXPums1jJH2yxof5U8Tk5KBBAx3XhWnTqGWa747smWs8bLgoiCmpSbKBQs7tjsYy7m6F5kahWygXRUY8kQEa5fkJLm6g1K46sCgG6nC5U936Vu4PQ1nbNnmCPBVXSDkjCe5RFP756q8k6BtPb9DVj1swZve1oaJDRca4o6vJkkrqsdr4aPJybbGhYrPnZeA1Ccd3AAsaeuCaN8uZid78kZ3ghPbaL8ZBstdEUrzG8fPJrTunnp1kFWDsf97eenNA1aKKms58dFLaCPUW1bxN9gr81nZVPtTF8PJscEGNdGRoGCa4zwF7S7iytU2yDDyKRSRg7ptbeN19cFuDLHqwKerLCTp7CbP8DeCQ9CHHrWcW1dZBRzYVRrUFAmN9YYvu8y2PjLnW185w4HXMR2QddbGMuWM5BfsC5oCtZaa18X2qtxLGW9EiSXqodi2EXnUieuwVYjzFYCRkrYiAfAc1mm68DRsHazBrUTSe6zqzzYXPxowPP1mZccsdjNznCEDJqVXcAf6EvamqvcmWHy8HoinLsmyDNRL98zQ9sDSmzatZaRg8bSoXMzEupVZuiDSWzHKByWCBGiiYUoZn3zaGWJK4Hndm1snNd4xbJV5hnHxUfDYEJ9D2AiJLfvF5pjdH6uNPuuqCGu2XU7heAXeKPprVpXgwjRxwaderV9YEMop6ihuB59RkrvJtxXyjMBKLnvKh2hTWMr9jD39gLFe4LHqDFge3qoKk6EehdGMGkBeDRFYZP8TsjHvG6Pwjb73dNYdfDH2871cF4Z4WoQox2Pns2DJUETqV8LmBLdGT3mWBqs8aM9s9kdLfT2KRbwzuXTaftyQHwBHEuB9R7PGfqrGgh8GYQUNQs16VtSbH2Fd9GD4eQMdAha8m9PJ3RxuYoz3XSneyuei7Y9fBoytGcugY9xRUQFr2BgKotWGH4ZjLZbZZGPwzYeUuoPWfzcGpCNtYEoRCYRxrNRQxEudQSxwweGWbxCRo2a7hJQV1uihgYbgAa4a9HAhRhTi4jJfA33qmpwgKA4LBChzQixoraw2bsxjeCRDTu4FKBwMXPTSnUZNvvnFMVDqCJ6bGUac4hUfXuYgijFp39HatqbMAexEcFFe29hwreXTmVyksv7h2Fp4DZYencxGQqw4tLvenZo7wJFbNwAMDWHeq3Uj3ctWspcZhmCiJFy1kLSouh9LrsKPoSMbAdp6z1SeznMxM8UWiCt21oWbhpkf9Susdb6auX5YcQoxHVCG2XsEv1XBXPiJKwnm1tGtM1hxsMCy4EnWNFPUGmUshKHH3aCwPXsiyYwYGL54c4NJRfhoyKDhS2q3zuEbgVkvcYEM8FPKbRK1n4XthviXRKkwFDH1ThTVf4FNEp1kiqFm6kXUmThEAdETzHFF8NsejSxYAUWh7ne1UfaeBwnwqq3emKomQcGo4JhnZ4VAh5x6NJLKEDLZ7ShA52e44wdU7BLVtUDNvK7jfJNqTgCuH2Q981eagAkfn296tfWLGdRj6Eo4zJscfCxxz1uKFGUQj7A6QctoU4ndczYu71YweLTv8Kj5NXxxfGqVAm1M4VLtNDdhhGmkAFT9BeRArsq2zewEQQoBMy1NMLEPdfeux4dcmgoW7sDw715cuKf9y2BPSEZz8yP2aSWkokRGH\"}], \"assertionMethod\": [\"#pq\"]}",
+   "expected": {
+    "id": "did:web:issuer.example#pq",
+    "controller": "did:web:issuer.example",
+    "alg": "ml-dsa-44",
+    "public_key_hex": "2064319673cfb848b61c9601a7c07a584ef8b9a9a09358c2fc999d6ce874d9cfab518b421db2150f96326458919e30882fc6e0a5c3865a71cb13d38f88d1de62711eeac366eb615c214a83e9939c8f38ca9034c0cd842a2b57287d697df1c4b063162a6e5f7cf927878a4f543167df17266777687081dab998c49c1e6861de9695ce7793161a50817d8b625bfc560d9d5a1fda79630306192e803fd4172ae195c78346f6cbfc5ef5bea567f0c1a8df3c5ce571d3a84108d0fe61290c0c63b78a01b841f0fdb2fbd7b8a84ffbdbc60562cfd32a566654a4077f9f0050b2ea9aff12cf0c0ba5a119bc7e8b0627b40fe612f39f2be17add22a9e21d1a09d780b29bb34753e472db8d5c8e32bfdb9ce259826669ef2d47c8ce87c8f01843fc5d85a94427af915a2a9bd987fa7736257aa2efbb0f93c1043037dc2ceb182bd54e744cfdad35ce1712827956647d68aa4c462ce1384fdeb071b1681f8a021e22e4c1d2f1b9dde7c7d5129cc4c6b743c6025934fd25b514386491c9f2c92fe625514523187e7ca752ff3aecc1b1765de6409efcab5527f55aba3b774f4081ee2c3c6814fb69a2b094777e9099ec3db267540753e4ff5028bb702d0337238e63d3affadb85dc0ae67bc108ca83303bb98620712c2d10401634802506229a56f8ed4dbf792fd2194761679b1a057e28899325014447ea1ca7cfcd3a8c3f0a7614ff1abd91bed407300df954b2043839fec8b04892e1f24c23c82a1b5bf1b36a51c5b85c33fc7e2f415af61101ae79c7ac476f13b60934fd0cbd65a02efcc22a33c73a06943a7c8ca2a5afa956d835da59ac97924df72b16de43598f8cf30eea0fa8ff674bbb7d71a33034ff03c0afcfe9d89cb18edd1e7c98a743303773b025135faa2579e6601db32af67077575574846e6513439a30c1d4915f8c7da3a5fcc1d9ca18f8b3d5f7ce611acc1e07727d303112c52a1712cf2a6668003006402a6b82a7a93c172afa71d76aa3d565588bef6ae20c32aaba73505da67075bb111f6520eebbb1e0820f517a8c262b077dacddc60b059c09e24abd2e1f5c32f8200075587f7227dac86c5580d35721bc999000302729aae3618c8d5bfaf2bf7b00b419efbbdef6ba87c64e26aa597e3bd2d488149aeff92ad5417ff54cae57673c38b68a74d845f53a27d95613e7d465dd17fe2aefebb771c45e04d29cdf87db58355f72914e8519338220dd48f7b85f5b9c05873bda4b57d9b683f42c3fb5ffe9a310eb951b239dddf9e083cf07cc2770e75a7c30c5aea39b95756b4dfcac9d885d5ca6d8a9a14ce37f2133ca456366e988e5b56c620d81ad6fd560aa3f29cb35f1d8a6b838b161d0a637c7bd2c1c96fe2c892567b0d08da7f12fe7aeec83a396b044ebc1f59ab9c31aa01d71709649a85afea3f11d4cdf64926bd566089abede0e13cba723b0d62036647d8875f7277e383b932b445cb3b3ac170cf08c13c17137eab32a539270952d20d8a134975e48baecfd98b84fa303322bfe3b397f67c33e1ab868b8438a2b0abb0b5ab1ad3ec486c305ca325380ab3e81a848020fbb3d205176001d98a2008ee0796741bd13c7a74c45ef127bea3424e7fe53f044d76e577d93e1792eef08f41c2ff9a3dadadec14bebae2aed5911f508becfeebeffad6e61477ec908af5367095eba0a2677fa5135ef8d1018f7a567e66cdcc51d717b0708cf4c01f103b7a0061baa5e95353865d8b852b3b250a5ca220f8a2231688977524da2c51e0c0f178e88cdb4b2c00aabaa0b89aee8204291bc83d10c7bc0cd68c7eb135aeb3447cce0a28686f33a2097921bb41ec1f8348888a326e23781d6be95bcb0fd0e"
+   }
+  },
+  {
+   "id": "resolve-web-key-only-for-authentication",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example#key-1",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"authentication\": [\"#key-1\"]}",
+   "expected": {
+    "error": "not-authorized"
+   }
+  },
+  {
+   "id": "resolve-web-authentication-requested",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "authentication",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"authentication\": [\"#key-1\"]}",
+   "expected": {
+    "id": "did:web:issuer.example#key-1",
+    "controller": "did:web:issuer.example",
+    "alg": "ed25519",
+    "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+   }
+  },
+  {
+   "id": "resolve-web-other-controller",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:other.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "error": "not-authorized"
+   }
+  },
+  {
+   "id": "resolve-web-unsupported-key-type",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"JsonWebKey2020\", \"controller\": \"did:web:issuer.example\", \"publicKeyJwk\": {\"kty\": \"OKP\"}}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "error": "unsupported-key-type"
+   }
+  },
+  {
+   "id": "resolve-web-small-order-key",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkeXATEjyXENzBXBxgC5EHk2JE5aqd7qMGGtDpLUH1e2Sj\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "error": "weak-key"
+   }
+  },
+  {
+   "id": "resolve-web-document-names-another-did",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:other.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "error": "invalid-document"
+   }
+  },
+  {
+   "id": "resolve-web-method-of-another-did",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:other.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"did:web:other.example#key-1\"]}",
+   "expected": {
+    "error": "invalid-document"
+   }
+  },
+  {
+   "id": "resolve-web-method-listed-twice",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6Mkgxj2R3HLtQRpPnvfvpuKEceSqf3tZHBjdmZ3fFz3JHGG\"}], \"assertionMethod\": [\"#key-1\"]}",
+   "expected": {
+    "error": "invalid-document"
+   }
+  },
+  {
+   "id": "resolve-web-reference-to-undefined-method",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#key-2\"]}",
+   "expected": {
+    "error": "key-not-found"
+   }
+  },
+  {
+   "id": "resolve-web-no-assertion-method",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}]}",
+   "expected": {
+    "error": "key-not-found"
+   }
+  },
+  {
+   "id": "resolve-web-too-many-methods",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#k0\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k2\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k3\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k4\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k5\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k6\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k7\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k8\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k9\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k10\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k11\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k12\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k13\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k14\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k15\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}, {\"id\": \"did:web:issuer.example#k16\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#k0\"]}",
+   "expected": {
+    "error": "invalid-document"
+   }
+  },
+  {
+   "id": "resolve-web-duplicate-member-name",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "{\"@context\": [\"https://www.w3.org/ns/did/v1\"], \"id\": \"did:web:issuer.example\", \"verificationMethod\": [{\"id\": \"did:web:issuer.example#key-1\", \"type\": \"Multikey\", \"controller\": \"did:web:issuer.example\", \"publicKeyMultibase\": \"z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd\"}], \"assertionMethod\": [\"#key-1\"], \"id\": \"did:web:issuer.example\"}",
+   "expected": {
+    "error": "invalid-document"
+   }
+  },
+  {
+   "id": "resolve-web-not-json",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "<html>not found</html>",
+   "expected": {
+    "error": "invalid-document"
+   }
+  },
+  {
+   "id": "resolve-web-not-an-object",
+   "op": "resolve",
+   "did_url": "did:web:issuer.example",
+   "relationship": "assertionMethod",
+   "url": "https://issuer.example/.well-known/did.json",
+   "document_json": "[]",
+   "expected": {
+    "error": "invalid-document"
+   }
+  }
+ ]
+}

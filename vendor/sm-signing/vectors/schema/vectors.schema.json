@@ -1,0 +1,1268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sm-signing.invalid/vectors.schema.json",
+  "title": "sm-signing shared test vector file",
+  "description": "Shape of every file in vectors/ (see vectors/README.md). Pick the definition by the file's 'kind'.",
+  "type": "object",
+  "required": [
+    "format",
+    "kind"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "keys"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-keys"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "multicodec"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-multicodec"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "ed25519"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-ed25519"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "ml-dsa"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-ml-dsa"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "strict-json"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-strict-json"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "canonical-binding-bytes"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-canonical-binding-bytes"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "jcs"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-jcs"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "did"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-did"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "hybrid"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-hybrid"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "key-binding"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/file-key-binding"
+      }
+    }
+  ],
+  "properties": {
+    "kind": {
+      "enum": [
+        "keys",
+        "multicodec",
+        "ed25519",
+        "ml-dsa",
+        "strict-json",
+        "canonical-binding-bytes",
+        "jcs",
+        "did",
+        "hybrid",
+        "key-binding"
+      ]
+    }
+  },
+  "$defs": {
+    "alg": {
+      "enum": [
+        "ed25519",
+        "ml-dsa-44",
+        "ml-dsa-65",
+        "ml-dsa-87"
+      ]
+    },
+    "reason": {
+      "enum": [
+        "verified",
+        "policy-classical",
+        "no-container",
+        "key-unavailable",
+        "key-untrusted",
+        "backend-unavailable",
+        "malformed-container",
+        "unknown-alg",
+        "kid-mismatch",
+        "key-conflict",
+        "bad-signature",
+        "binding-mismatch",
+        "malformed-binding",
+        "invalid-subject",
+        "resolver-error",
+        "canonicalizer-error"
+      ]
+    },
+    "policy": {
+      "enum": [
+        "classical",
+        "auto",
+        "pq-required"
+      ]
+    },
+    "pq_status": {
+      "enum": [
+        "verified",
+        "failed",
+        "not-checked"
+      ]
+    },
+    "key_source": {
+      "enum": [
+        "resolver",
+        "pinned",
+        "inline",
+        null
+      ]
+    },
+    "pin": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "alg": {
+          "enum": [
+            "ed25519",
+            "ml-dsa-44",
+            "ml-dsa-65",
+            "ml-dsa-87"
+          ]
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "pub": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "alg",
+        "kid",
+        "pub",
+        "subject"
+      ],
+      "additionalProperties": false
+    },
+    "store": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pin"
+          }
+        }
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "properties": {
+        "alg": {
+          "type": "string"
+        },
+        "kid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "verified",
+            "failed",
+            "not-checked"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "key_source": {
+          "$ref": "#/$defs/key_source"
+        }
+      },
+      "required": [
+        "alg",
+        "key_source",
+        "kid",
+        "reason",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "policy": {
+          "$ref": "#/$defs/policy"
+        },
+        "classical_ok": {
+          "type": "boolean"
+        },
+        "pq_present": {
+          "type": "boolean"
+        },
+        "pq_status": {
+          "$ref": "#/$defs/pq_status"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "key_source": {
+          "$ref": "#/$defs/key_source"
+        },
+        "pin_required": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "binding": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/pin"
+            }
+          ]
+        },
+        "store_after": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pin"
+          }
+        }
+      },
+      "required": [
+        "accepted",
+        "binding",
+        "classical_ok",
+        "entries",
+        "key_source",
+        "pin_required",
+        "policy",
+        "pq_present",
+        "pq_status",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "object",
+      "properties": {
+        "alg": {
+          "enum": [
+            "ed25519",
+            "ml-dsa-44",
+            "ml-dsa-65",
+            "ml-dsa-87"
+          ]
+        },
+        "seed_hex": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{2})*$"
+        },
+        "public_hex": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{2})*$"
+        },
+        "multikey": {
+          "type": "string",
+          "pattern": "^z"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "did_key": {
+          "type": "string",
+          "pattern": "^did:key:z"
+        }
+      },
+      "required": [
+        "alg",
+        "kid",
+        "multikey",
+        "public_hex",
+        "seed_hex"
+      ],
+      "additionalProperties": false
+    },
+    "file-keys": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "keys"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keys": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      },
+      "required": [
+        "description",
+        "format",
+        "keys",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-multicodec": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "multicodec"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "encode"
+                  },
+                  "alg": {
+                    "enum": [
+                      "ed25519",
+                      "ml-dsa-44",
+                      "ml-dsa-65",
+                      "ml-dsa-87"
+                    ]
+                  },
+                  "public_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "multikey": {
+                    "type": "string"
+                  },
+                  "did_key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "alg",
+                  "did_key",
+                  "id",
+                  "multikey",
+                  "op",
+                  "public_hex"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "base58"
+                  },
+                  "hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "base58": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "base58",
+                  "hex",
+                  "id",
+                  "op"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "enum": [
+                      "parse_did_key",
+                      "parse_multikey",
+                      "base58_decode"
+                    ]
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "enum": [
+                      "invalid",
+                      "unsupported"
+                    ]
+                  }
+                },
+                "required": [
+                  "error",
+                  "id",
+                  "input",
+                  "op"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-ed25519": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "ed25519"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "keygen"
+                  },
+                  "seed_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "public_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "op",
+                  "public_hex",
+                  "seed_hex"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "verify"
+                  },
+                  "public_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "message_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "signature_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "expected": {
+                    "enum": [
+                      true,
+                      false,
+                      "key-rejected"
+                    ]
+                  }
+                },
+                "required": [
+                  "expected",
+                  "id",
+                  "message_hex",
+                  "note",
+                  "op",
+                  "public_hex",
+                  "signature_hex"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-ml-dsa": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "ml-dsa"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "keygen"
+                  },
+                  "alg": {
+                    "enum": [
+                      "ed25519",
+                      "ml-dsa-44",
+                      "ml-dsa-65",
+                      "ml-dsa-87"
+                    ]
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "seed_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "public_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "alg",
+                  "id",
+                  "key",
+                  "op",
+                  "public_sha256",
+                  "seed_hex"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "verify"
+                  },
+                  "alg": {
+                    "enum": [
+                      "ed25519",
+                      "ml-dsa-44",
+                      "ml-dsa-65",
+                      "ml-dsa-87"
+                    ]
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "message_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "signature_b64": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "expected": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "alg",
+                  "expected",
+                  "id",
+                  "key",
+                  "message_hex",
+                  "note",
+                  "op",
+                  "signature_b64"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-strict-json": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "strict-json"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "id",
+                  "ok",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "bytes_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})*$"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "bytes_hex",
+                  "id",
+                  "ok"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "max_depth": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind",
+        "max_depth"
+      ],
+      "additionalProperties": false
+    },
+    "file-canonical-binding-bytes": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "canonical-binding-bytes"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+              },
+              "input": {},
+              "canonical": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "canonical",
+              "id",
+              "input"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-hybrid": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "hybrid"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input": {
+                "type": "object",
+                "properties": {
+                  "container": {},
+                  "canonical": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "canonicalizer_raises": {
+                    "type": "boolean"
+                  },
+                  "classical_ok": {},
+                  "policy": {},
+                  "trust_inline_pub": {},
+                  "pin_new": {},
+                  "resolver": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  },
+                  "resolver_raises": {
+                    "type": "boolean"
+                  },
+                  "store": {
+                    "$ref": "#/$defs/store"
+                  },
+                  "subject": {}
+                },
+                "required": [
+                  "canonical",
+                  "canonicalizer_raises",
+                  "classical_ok",
+                  "container",
+                  "pin_new",
+                  "policy",
+                  "resolver",
+                  "resolver_raises",
+                  "store",
+                  "subject",
+                  "trust_inline_pub"
+                ],
+                "additionalProperties": false
+              },
+              "expected": {
+                "$ref": "#/$defs/result"
+              }
+            },
+            "required": [
+              "description",
+              "expected",
+              "id",
+              "input"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-key-binding": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "key-binding"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input": {
+                "type": "object",
+                "properties": {
+                  "binding": {},
+                  "pin_new": {},
+                  "store": {
+                    "$ref": "#/$defs/store"
+                  }
+                },
+                "required": [
+                  "binding",
+                  "pin_new",
+                  "store"
+                ],
+                "additionalProperties": false
+              },
+              "expected": {
+                "$ref": "#/$defs/result"
+              }
+            },
+            "required": [
+              "description",
+              "expected",
+              "id",
+              "input"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-jcs": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "jcs"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+              },
+              "input_json": {
+                "type": "string",
+                "minLength": 1
+              },
+              "canonical_hex": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{2})+$"
+              }
+            },
+            "required": [
+              "canonical_hex",
+              "id",
+              "input_json"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "cases",
+        "description",
+        "format",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "file-did": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sm-signing-vectors/1"
+        },
+        "kind": {
+          "const": "did"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "web-url"
+                  },
+                  "did": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^https://"
+                  }
+                },
+                "required": [
+                  "id",
+                  "op",
+                  "did",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]*$"
+                  },
+                  "op": {
+                    "const": "resolve"
+                  },
+                  "did_url": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "relationship": {
+                    "enum": [
+                      "assertionMethod",
+                      "authentication",
+                      "capabilityInvocation",
+                      "capabilityDelegation"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^https://"
+                  },
+                  "document_json": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "expected": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "error": {
+                            "enum": [
+                              "invalid-did",
+                              "unsupported-method",
+                              "no-fetcher",
+                              "fetch-failed",
+                              "invalid-document",
+                              "key-not-found",
+                              "ambiguous-key",
+                              "not-authorized",
+                              "unsupported-key-type",
+                              "weak-key"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "error"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "controller": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "alg": {
+                            "$ref": "#/$defs/alg"
+                          },
+                          "public_key_hex": {
+                            "type": "string",
+                            "pattern": "^([0-9a-f]{2})+$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "controller",
+                          "alg",
+                          "public_key_hex"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "op",
+                  "did_url",
+                  "relationship",
+                  "expected"
+                ],
+                "dependentRequired": {
+                  "url": [
+                    "document_json"
+                  ],
+                  "document_json": [
+                    "url"
+                  ]
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "format",
+        "kind",
+        "description",
+        "cases"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
