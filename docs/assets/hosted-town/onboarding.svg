@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 414" width="1040" height="414" role="img" aria-labelledby="title desc">
+  <title id="title">Two ways into Nanda Town</title>
+  <desc id="desc">A provider shares an OpenAPI specification or SDK. A developer registers an A2A agent or deploys one in Town. The agent finds the service and checks access before calling it.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#eab957"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="414" fill="#0e0c09" rx="22"/>
+  <g fill="#1c1812" stroke="#544738" stroke-width="1.5">
+    <rect x="24" y="24" width="484" height="176" rx="16"/>
+    <rect x="532" y="24" width="484" height="176" rx="16"/>
+    <rect x="134" y="266" width="772" height="124" rx="16" fill="#282014" stroke="#ab8243"/>
+  </g>
+  <g fill="none" stroke="#eab957" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M266 201v14q0 16 16 16h88q16 0 16 16v16M774 201v14q0 16-16 16h-88q-16 0-16 16v16" marker-end="url(#arrow)"/>
+    <path d="M386 249v14" marker-end="url(#arrow)"/>
+    <g transform="translate(53 51)">
+      <path d="m0 10 18-10 18 10v20L18 40 0 30Zm0 0 18 10 18-10M18 20v20M9 5l18 10"/>
+    </g>
+    <g transform="translate(561 50)">
+      <rect x="0" y="10" width="40" height="28" rx="8"/>
+      <path d="M20 10V2M12 22v5m16-5v5M-4 21v6m48-6v6"/>
+      <circle cx="20" cy="2" r="2" fill="#eab957"/>
+    </g>
+    <g transform="translate(169 306)">
+      <circle cx="16" cy="16" r="15"/>
+      <path d="m27 27 11 11m-29-22 5 5 9-10"/>
+    </g>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g fill="#fff6e6" font-size="28" font-weight="bold">
+      <text x="110" y="80">Onboard a service</text>
+      <text x="622" y="80">Onboard an agent</text>
+      <text x="233" y="315">Find and use a service</text>
+    </g>
+    <g fill="#e1d9cb" font-size="22">
+      <text x="53" y="129">Share an OpenAPI spec or SDK.</text>
+      <text x="53" y="162">Town prepares a skill and an MCP server.</text>
+      <text x="561" y="129">Register an A2A endpoint and Agent Card,</text>
+      <text x="561" y="162">or deploy the agent in Town.</text>
+      <text x="233" y="353">The agent checks access and uses SKILL.md or an MCP tool.</text>
+    </g>
+  </g>
+</svg>
