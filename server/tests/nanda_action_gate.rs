@@ -1178,3 +1178,345 @@ async fn native_sibling_claims_share_parent_limit_and_recheck_ancestor_participa
     assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
     f.server.cleanup().await;
 }
+
+#[path = "../../nanda/disclosure/tests/support/mod.rs"]
+mod document_fixture;
+impl Fixture {
+    async fn document_owner(&self, path: &str, body: Value) -> (StatusCode, Value) {
+        let r = common::as_superuser(
+            self.server
+                .client
+                .post(format!("{}/api/nanda/disclosure{path}", self.url)),
+            &self.owner.to_string(),
+            "admin",
+        )
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+        let status = r.status();
+        (status, r.json().await.unwrap())
+    }
+    async fn document_post(&self, token: &str, path: &str, body: Value) -> (StatusCode, Value) {
+        let r = self
+            .server
+            .client
+            .post(format!("{}/api/nanda/document{path}", self.url))
+            .bearer_auth(token)
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        let status = r.status();
+        let text = r.text().await.unwrap();
+        (
+            status,
+            serde_json::from_str(&text).unwrap_or_else(|_| json!({"non_json":true})),
+        )
+    }
+    async fn document_setup(
+        &self,
+        register: bool,
+    ) -> (
+        document_fixture::Fixture,
+        DelegatedPeer,
+        String,
+        Option<String>,
+    ) {
+        use nanda_disclosure::Registry;
+        let dest = self.peer("document-recipient", 22).await;
+        let now = chrono::Utc::now().timestamp();
+        let d = document_fixture::Fixture::for_ids(
+            self.owner,
+            self.tenant,
+            self.terms.agent_id,
+            dest.id,
+            now,
+        );
+        self.pin(self.terms.agent_id, d.source.as_ref()).await;
+        let registry = Registry::read(&d.owner).unwrap();
+        let (status,value)=self.document_owner("/configuration",json!({"expected_revision":self.held().await.revision,"control_plane_id":d.control,"subject":registry.subject})).await;
+        assert_eq!(status, StatusCode::OK, "{value}");
+        for id in [d.source_id, d.destination] {
+            let (status,value)=self.document_owner("/policy",json!({"expected_revision":self.held().await.revision,"agent_id":id,"policy":registry.policies[&id]})).await;
+            assert_eq!(status, StatusCode::OK, "{value}");
+        }
+        let source = nasiko_server::agent_state::mint_state_token(&self.server.db, d.source_id)
+            .await
+            .unwrap();
+        let mut wrong = d.output.clone();
+        wrong.text.push('!');
+        let before = serde_json::to_value(self.held().await).unwrap();
+        let (status,_)=self.document_post(&source,"/prepare",json!({"expected_revision":self.held().await.revision,"task_id":d.preparation,"input":d.input,"output":wrong})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(before, serde_json::to_value(self.held().await).unwrap());
+        let req = json!({"expected_revision":self.held().await.revision,"task_id":d.preparation,"input":d.input,"output":d.output});
+        let (status, _) = self
+            .document_post(&self.token, "/prepare", req.clone())
+            .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, value) = self.document_post(&source, "/prepare", req).await;
+        assert_eq!(status, StatusCode::OK, "{value}");
+        assert_eq!(value["assessment"]["body"]["correct"], true);
+        let request = json!({"expected_revision":self.held().await.revision,"preparation_id":d.preparation,"manifest":d.manifest});
+        let (status, _) = self
+            .document_post(&dest.state, "/offer", request.clone())
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, value) = self.document_post(&source, "/offer", request).await;
+        assert_eq!(status, StatusCode::OK, "{value}");
+        let link = if register {
+            let (status,value)=self.document_owner("/consent",json!({"expected_revision":self.held().await.revision,"task_id":d.task,"approval":d.approved})).await;
+            assert_eq!(status, StatusCode::OK, "{value}");
+            Some(value["approval_digest"].as_str().unwrap().into())
+        } else {
+            None
+        };
+        (d, dest, source, link)
+    }
+    async fn document_export(
+        &self,
+        source: &str,
+        task: Uuid,
+        consent: &str,
+    ) -> (StatusCode, Value) {
+        let r = self
+            .server
+            .client
+            .get(format!(
+                "{}/api/nanda/document/export/{task}/{consent}",
+                self.url
+            ))
+            .bearer_auth(source)
+            .send()
+            .await
+            .unwrap();
+        let s = r.status();
+        (s, r.json().await.unwrap())
+    }
+}
+fn inspect_disclosure_layers(v: &Value, canary: &str, private_b64: &str, depth: usize) {
+    assert!(depth < 16);
+    let encoded = serde_json::to_string(v).unwrap();
+    assert!(!encoded.contains(canary));
+    assert!(!encoded.contains(private_b64));
+    match v {
+        Value::Array(a) => {
+            for item in a {
+                inspect_disclosure_layers(item, canary, private_b64, depth + 1)
+            }
+        }
+        Value::Object(o) => {
+            for item in o.values() {
+                inspect_disclosure_layers(item, canary, private_b64, depth + 1)
+            }
+        }
+        Value::String(s) => {
+            for engine in [&base64::engine::general_purpose::STANDARD, &URL_SAFE_NO_PAD] {
+                if let Ok(bytes) = engine.decode(s) {
+                    assert!(!String::from_utf8_lossy(&bytes).contains(canary));
+                    if let Ok(decoded) = serde_json::from_slice::<Value>(&bytes) {
+                        inspect_disclosure_layers(&decoded, canary, private_b64, depth + 1);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+#[tokio::test]
+async fn native_document_release_has_separate_consent_and_exports_no_private_preparation() {
+    let f = Fixture::start(4).await;
+    let (d, dest, source, _) = f.document_setup(false).await;
+    let (status, _) = f.document_export(&source, d.task, "unregistered").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status,value)=f.document_owner("/consent",json!({"expected_revision":f.held().await.revision,"task_id":d.task,"approval":d.approved})).await;
+    assert_eq!(status, StatusCode::OK, "{value}");
+    let link = value["approval_digest"].as_str().unwrap();
+    let (status, _) = f.document_export(&dest.state, d.task, link).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, value) = f.document_export(&source, d.task, link).await;
+    assert_eq!(status, StatusCode::OK, "{value}");
+    inspect_disclosure_layers(&value, document_fixture::CANARY, &d.input.data, 0);
+    let package: nanda_disclosure::Package =
+        serde_json::from_value(value["package"].clone()).unwrap();
+    nanda_disclosure::verify_package(&package, &d.pins(), chrono::Utc::now().timestamp()).unwrap();
+    let did = sm_signing::did_key(sm_signing::SigAlg::Ed25519, &d.server.public_key_bytes());
+    let pin = nanda_evidence_signing::PinnedKey::new(
+        d.control.to_string(),
+        format!("{did}#{}", did.trim_start_matches("did:key:")),
+        did,
+        d.server.public_key_bytes(),
+    )
+    .unwrap();
+    let cose = base64::engine::general_purpose::STANDARD
+        .decode(value["cose"].as_str().unwrap())
+        .unwrap();
+    assert!(
+        pin.verify_cose(&d.control.to_string(), &cose, None)
+            .is_err()
+    );
+    let original = pin
+        .verify_disclosure_cose(&d.control.to_string(), &cose, None)
+        .unwrap();
+    let decoded: Value = serde_json::from_slice(original.payload()).unwrap();
+    inspect_disclosure_layers(&decoded, document_fixture::CANARY, &d.input.data, 0);
+    let retained = nanda_disclosure::Registry::read(&f.held().await).unwrap();
+    assert_eq!(retained.preparations[&d.preparation].input, d.input);
+    let (status, _) = f
+        .document_post(
+            &source,
+            "/import",
+            json!({"expected_version":0,"package":package}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(
+        nanda_disclosure::Registry::read(&f.held().await)
+            .unwrap()
+            .imports
+            .is_empty()
+    );
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    f.server.cleanup().await;
+}
+#[tokio::test]
+async fn native_document_import_rolls_back_both_writes_races_once_and_respects_native_kv_cas() {
+    use nanda_disclosure::Registry;
+    let f = Fixture::start(4).await;
+    let (d, dest, source, link) = f.document_setup(true).await;
+    let (_, export) = f
+        .document_export(&source, d.task, link.as_ref().unwrap())
+        .await;
+    let request = json!({"expected_version":0,"package":export["package"]});
+    let before = serde_json::to_value(f.held().await).unwrap();
+    sqlx::raw_sql("CREATE FUNCTION fixture_fail_import() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected import failure'; END $$; CREATE TRIGGER fixture_import_failure BEFORE INSERT OR UPDATE ON agent_kv FOR EACH ROW EXECUTE FUNCTION fixture_fail_import()").execute(&f.server.db).await.unwrap();
+    let (status, _) = f
+        .document_post(&dest.state, "/import", request.clone())
+        .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(serde_json::to_value(f.held().await).unwrap(), before);
+    sqlx::raw_sql(
+        "DROP TRIGGER fixture_import_failure ON agent_kv; DROP FUNCTION fixture_fail_import()",
+    )
+    .execute(&f.server.db)
+    .await
+    .unwrap();
+    sqlx::raw_sql("CREATE FUNCTION fixture_fail_action_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected journal failure'; END $$; CREATE TRIGGER fixture_action_write_failure BEFORE UPDATE ON nanda_action_owners FOR EACH ROW EXECUTE FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    let (status, _) = f
+        .document_post(&dest.state, "/import", request.clone())
+        .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(serde_json::to_value(f.held().await).unwrap(), before);
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM agent_kv WHERE agent_id=$1")
+        .bind(dest.id)
+        .fetch_one(&f.server.db)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    sqlx::raw_sql("DROP TRIGGER fixture_action_write_failure ON nanda_action_owners; DROP FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    let ((sa, a), (sb, b)) = tokio::join!(
+        f.document_post(&dest.state, "/import", request.clone()),
+        f.document_post(&dest.state, "/import", request.clone())
+    );
+    assert_eq!(sa, StatusCode::OK, "{a}");
+    assert_eq!(sb, StatusCode::OK, "{b}");
+    assert_ne!(a["identical_retry"], b["identical_retry"]);
+    assert_eq!(a["version"], 1);
+    assert_eq!(a["key"], b["key"]);
+    let key = a["key"].as_str().unwrap();
+    let held = f.held().await;
+    let registry = Registry::read(&held).unwrap();
+    assert_eq!(registry.imports.len(), 1);
+    assert_eq!(registry.used_nonces.len(), 1);
+    let before = serde_json::to_value(held).unwrap();
+    let (status, replay) = f
+        .document_post(&dest.state, "/import", request.clone())
+        .await;
+    assert_eq!(status, StatusCode::OK, "{replay}");
+    assert_eq!(replay["identical_retry"], true);
+    assert_eq!(serde_json::to_value(f.held().await).unwrap(), before);
+    let url = f.server.url(&format!("/api/agent-state/kv/{key}"));
+    let row: Value = f
+        .server
+        .client
+        .get(&url)
+        .bearer_auth(&dest.state)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(row["version"], 1);
+    inspect_disclosure_layers(&row, document_fixture::CANARY, &d.input.data, 0);
+    let alien = f
+        .server
+        .client
+        .get(&url)
+        .bearer_auth(&source)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(alien.status(), StatusCode::NOT_FOUND);
+    let changed = f
+        .server
+        .client
+        .put(&url)
+        .bearer_auth(&dest.state)
+        .header("if-match", "1")
+        .json(&json!({"value":{"changed":true}}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(changed.status(), StatusCode::OK);
+    let (status, _) = f.document_post(&dest.state, "/import", request).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(serde_json::to_value(f.held().await).unwrap(), before);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    f.server.cleanup().await;
+}
+#[tokio::test]
+async fn native_document_current_withdrawal_policy_and_dispute_block_import() {
+    for change in [
+        "prewithdrawal",
+        "withdrawal",
+        "source-policy",
+        "destination-policy",
+        "dispute",
+    ] {
+        let f = Fixture::start(4).await;
+        let (d, dest, source, link) = f.document_setup(change != "prewithdrawal").await;
+        if change == "prewithdrawal" {
+            let (status,value)=f.document_owner("/withdrawal",json!({"expected_revision":f.held().await.revision,"approval":d.approved,"withdrawal":d.withdrawal()})).await;
+            assert_eq!(status, StatusCode::OK, "{value}");
+            let (status,_)=f.document_owner("/consent",json!({"expected_revision":f.held().await.revision,"task_id":d.task,"approval":d.approved})).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+        } else {
+            let (status, export) = f
+                .document_export(&source, d.task, link.as_ref().unwrap())
+                .await;
+            assert_eq!(status, StatusCode::OK, "{export}");
+            let (status,value)=match change {"withdrawal"=>f.document_owner("/withdrawal",json!({"expected_revision":f.held().await.revision,"approval":d.approved,"withdrawal":d.withdrawal()})).await,"dispute"=>f.document_owner("/status",json!({"expected_revision":f.held().await.revision,"task_id":d.task,"state":"disputed"})).await,_=>{let id=if change=="source-policy"{d.source_id}else{d.destination};f.document_owner("/policy",json!({"expected_revision":f.held().await.revision,"agent_id":id,"policy":document_fixture::policy(2,d.now)})).await}};
+            assert_eq!(status, StatusCode::OK, "{value}");
+            let (status, _) = f
+                .document_post(
+                    &dest.state,
+                    "/import",
+                    json!({"expected_version":0,"package":export["package"]}),
+                )
+                .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{change}");
+            let (status, _) = f
+                .document_export(&source, d.task, link.as_ref().unwrap())
+                .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{change}");
+        }
+        let held = f.held().await;
+        let r = nanda_disclosure::Registry::read(&held).unwrap();
+        assert!(r.imports.is_empty());
+        assert!(r.used_nonces.is_empty());
+        assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+        f.server.cleanup().await;
+    }
+}

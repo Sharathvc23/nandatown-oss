@@ -116,7 +116,7 @@ impl NativeGate {
         self
     }
 
-    fn configuration(&self) -> Checked<(&Settings, &dyn Signer)> {
+    pub(super) fn configuration(&self) -> Checked<(&Settings, &dyn Signer)> {
         Ok((
             self.settings
                 .as_ref()
@@ -133,7 +133,7 @@ impl NativeGate {
         format!("nanda-action-owner/1/{owner}/{revision}")
     }
 
-    fn decode(&self, owner: Uuid, revision: i64, sealed: &str) -> Checked<Owner> {
+    pub(super) fn decode(&self, owner: Uuid, revision: i64, sealed: &str) -> Checked<Owner> {
         let (settings, signer) = self.configuration()?;
         need(revision > 0, "action_journal_version")?;
         let raw = Self::crypto(owner)?
@@ -146,7 +146,7 @@ impl NativeGate {
         Ok(state)
     }
 
-    fn seal(state: &Owner) -> Checked<String> {
+    pub(super) fn seal(state: &Owner) -> Checked<String> {
         let raw = serde_json::to_string(state).map_err(|_| "action_journal_shape")?;
         need(raw.len() <= 4 * 1024 * 1024, "action_journal_limit")?;
         Ok(Self::crypto(state.owner_id)?
@@ -417,7 +417,8 @@ pub(crate) fn failure(reason: &'static str) -> Response {
             StatusCode::NOT_FOUND
         }
         "owner_already_initialized" | "idempotency_conflict" => StatusCode::CONFLICT,
-        "action_store_unavailable"
+        "disclosure_store_unavailable"
+        | "action_store_unavailable"
         | "action_commit_unknown"
         | "action_encryption_unavailable"
         | "action_configuration_unavailable"
@@ -438,6 +439,7 @@ pub fn router(state: &AppState, gate: Arc<NativeGate>) -> Router<AppState> {
         .route("/api/nanda/actions/recovery", post(recovery))
         .merge(super::locp::routes())
         .merge(super::delegation::routes())
+        .merge(super::disclosure::routes())
         .layer(Extension(gate))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn_with_state(

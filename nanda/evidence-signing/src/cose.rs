@@ -12,6 +12,8 @@ use crate::{MAX_PAYLOAD_BYTES, PinnedKey, Proof, Refusal, VerifiedBytes};
 
 /// Application-specific, unregistered content type binding this export version.
 pub const CONTENT_TYPE: &str = "application/vnd.nanda.task-evidence+json;version=1";
+/// Separate opt-in document handoff profile. Existing task methods stay fixed.
+pub const DISCLOSURE_CONTENT_TYPE: &str = "application/vnd.nanda.disclosure+json;version=1";
 /// Maximum protected-header size, including the held verification method ID.
 pub const MAX_PROTECTED_BYTES: usize = 16 * 1024;
 /// Envelope bound, separate from the one-MiB original-payload bound.
@@ -30,6 +32,29 @@ impl PinnedKey {
         payload: &[u8],
         signer: &dyn Signer,
     ) -> Result<Vec<u8>, Refusal> {
+        self.export_profile(expected_native_agent, payload, signer, CONTENT_TYPE)
+    }
+    /// Export only the explicit document disclosure content type.
+    pub fn export_disclosure_cose(
+        &self,
+        expected_native_agent: &str,
+        payload: &[u8],
+        signer: &dyn Signer,
+    ) -> Result<Vec<u8>, Refusal> {
+        self.export_profile(
+            expected_native_agent,
+            payload,
+            signer,
+            DISCLOSURE_CONTENT_TYPE,
+        )
+    }
+    fn export_profile(
+        &self,
+        expected_native_agent: &str,
+        payload: &[u8],
+        signer: &dyn Signer,
+        content_type: &str,
+    ) -> Result<Vec<u8>, Refusal> {
         if signer.alg() != SigAlg::Ed25519 {
             return Err(Refusal::Algorithm);
         }
@@ -42,7 +67,7 @@ impl PinnedKey {
             return Err(Refusal::Malformed);
         }
         let mut protected = vec![0xa3, 0x01, 0x32, 0x03];
-        text(&mut protected, CONTENT_TYPE);
+        text(&mut protected, content_type);
         protected.push(0x04);
         bytes(&mut protected, self.key_id.as_bytes());
         let input = signature_input(&protected, payload);
@@ -75,6 +100,29 @@ impl PinnedKey {
         encoded: &'a [u8],
         fetch: Option<Fetcher<'_>>,
     ) -> Result<VerifiedBytes<'a>, Refusal> {
+        self.verify_profile(expected_native_agent, encoded, fetch, CONTENT_TYPE)
+    }
+    /// Verify only the explicit document disclosure content type.
+    pub fn verify_disclosure_cose<'a>(
+        &self,
+        expected_native_agent: &str,
+        encoded: &'a [u8],
+        fetch: Option<Fetcher<'_>>,
+    ) -> Result<VerifiedBytes<'a>, Refusal> {
+        self.verify_profile(
+            expected_native_agent,
+            encoded,
+            fetch,
+            DISCLOSURE_CONTENT_TYPE,
+        )
+    }
+    fn verify_profile<'a>(
+        &self,
+        expected_native_agent: &str,
+        encoded: &'a [u8],
+        fetch: Option<Fetcher<'_>>,
+        content_type: &str,
+    ) -> Result<VerifiedBytes<'a>, Refusal> {
         if encoded.len() > MAX_ENVELOPE_BYTES {
             return Err(Refusal::Malformed);
         }
@@ -82,7 +130,7 @@ impl PinnedKey {
         reader.exact(6, 18)?;
         reader.exact(4, 4)?;
         let protected = reader.bytes(2, MAX_PROTECTED_BYTES)?;
-        let kid = protected_key(protected)?;
+        let kid = protected_key(protected, content_type)?;
         reader.exact(5, 0)?;
         let payload = reader.bytes(2, MAX_PAYLOAD_BYTES)?;
         let signature = reader.bytes(2, 64)?;
@@ -106,7 +154,7 @@ impl PinnedKey {
     }
 }
 
-fn protected_key(raw: &[u8]) -> Result<&str, Refusal> {
+fn protected_key<'a>(raw: &'a [u8], content_type: &str) -> Result<&'a str, Refusal> {
     let mut reader = Reader::new(raw);
     reader.exact(5, 3)?;
     let mut seen = 0;
@@ -130,7 +178,7 @@ fn protected_key(raw: &[u8]) -> Result<&str, Refusal> {
                 }
             }
             3 => {
-                if reader.bytes(3, CONTENT_TYPE.len())? != CONTENT_TYPE.as_bytes() {
+                if reader.bytes(3, content_type.len())? != content_type.as_bytes() {
                     return Err(Refusal::Binding);
                 }
             }

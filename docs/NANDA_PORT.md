@@ -127,6 +127,13 @@ The native state credential bridge exposes scoped broker proposals, while owner
 activation stays under native user authentication. No renderer/run token changes
 or second runtime are included. Hook removal tests cover the context bindings.
 
+The optional [document disclosure](NANDA_DISCLOSURE.md) reuses the existing
+private state auth/storage bridge and owner journal. It adds an explicit document
+criterion and separate COSE content type; the sum profile remains unchanged.
+Its production dependency is included in the guarded Nandatown block. Private
+preparation is not a portable export, and current consent/import commit share
+one native PostgreSQL transaction.
+
 ## The twelve layers on this platform
 
 The Lab's twelve layers are replaceable protocol components. The table below shows which

@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bindings;
+pub mod document;
 mod exchange;
 mod models;
 pub mod native;

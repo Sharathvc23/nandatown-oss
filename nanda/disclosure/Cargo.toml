@@ -1,0 +1,19 @@
+[package]
+name = "nanda-disclosure"
+description = "Consent-bound native explicit-span disclosure and controlled import"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+hex.workspace = true
+nanda-action-gate.workspace = true
+nanda-delegation.workspace = true
+nanda-evidence-signing.workspace = true
+nanda-locp.workspace = true
+nanda-task-evidence.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sm-signing.workspace = true
+uuid.workspace = true

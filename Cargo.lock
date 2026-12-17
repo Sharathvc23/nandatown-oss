@@ -5940,6 +5940,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanda-disclosure"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "hex",
+ "nanda-action-gate",
+ "nanda-delegation",
+ "nanda-evidence-signing",
+ "nanda-locp",
+ "nanda-task-evidence",
+ "serde",
+ "serde_json",
+ "sm-signing",
+ "uuid",
+]
+
+[[package]]
 name = "nanda-evidence-signing"
 version = "0.1.0"
 dependencies = [
@@ -6561,6 +6579,7 @@ version = "0.1.0"
 dependencies = [
  "nanda-action-gate",
  "nanda-delegation",
+ "nanda-disclosure",
  "nanda-locp",
  "sm-signing",
  "nanda-evidence-signing",

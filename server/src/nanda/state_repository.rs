@@ -67,3 +67,74 @@ pub(in crate::agent_state) async fn put(
     tx.commit().await?;
     Ok(BoundPut::Evidence(PutOutcome::Stored(stamp)))
 }
+
+/// Join native entry version locks and cipher checks to the outer consent tx.
+pub(in crate::agent_state) struct ImportWrite<'a> {
+    pub agent: Uuid,
+    pub entry: &'a NewEntry<'a>,
+    pub expected: i64,
+    pub replay: Option<i64>,
+    pub ttl: i32,
+    pub cipher: &'a super::super::payload::PayloadCipher,
+    pub value: &'a serde_json::Value,
+}
+pub(in crate::agent_state) async fn import_disclosure(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    write: ImportWrite<'_>,
+) -> nanda_action_gate::Result<i64> {
+    let ImportWrite {
+        agent,
+        entry,
+        expected,
+        replay,
+        ttl,
+        cipher,
+        value,
+    } = write;
+    use nanda_action_gate::need;
+    need(expected == 0, "disclosure_import_cas")?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1, hashtext($2))")
+        .bind(ENTRY_LOCK_CLASS)
+        .bind(format!("{agent}/{}/{}", Store::Kv.label(), entry.key))
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| "disclosure_store_unavailable")?;
+    let versions = entry_versions(
+        tx,
+        Entry {
+            agent_id: agent,
+            store: Store::Kv,
+            name: entry.key,
+        },
+    )
+    .await
+    .map_err(|_| "disclosure_store_unavailable")?;
+    if let Some(version) = replay {
+        need(versions.current == version, "disclosure_import_cas")?;
+        let sealed: String =
+            sqlx::query_scalar("SELECT value FROM agent_kv WHERE agent_id=$1 AND key=$2")
+                .bind(agent)
+                .bind(entry.key)
+                .fetch_one(&mut **tx)
+                .await
+                .map_err(|_| "disclosure_store_unavailable")?;
+        let raw = cipher
+            .open(Store::Kv, entry.key, &sealed)
+            .map_err(|_| "disclosure_import_corrupt")?;
+        let held: serde_json::Value =
+            serde_json::from_str(raw.get()).map_err(|_| "disclosure_import_corrupt")?;
+        need(&held == value, "disclosure_import_binding")?;
+        return Ok(version);
+    }
+    need(versions.current == 0, "disclosure_import_cas")?;
+    let stamp: Stamp = sqlx::query_as(UPSERT_KV)
+        .bind(agent)
+        .bind(entry.key)
+        .bind(entry.sealed_value)
+        .bind(versions.next())
+        .bind(ttl)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|_| "disclosure_store_unavailable")?;
+    Ok(stamp.version)
+}

@@ -141,7 +141,7 @@ check_native_evidence_hooks() {
       in_block && /^[[:space:]]*$/ { in_block = 0 }
       in_block { print }
     ' "$root/server/Cargo.toml")"
-    for key in nanda-task-evidence nanda-evidence-signing nanda-locp nanda-delegation; do
+    for key in nanda-task-evidence nanda-evidence-signing nanda-locp nanda-delegation nanda-disclosure; do
       if ! grep -qE "^$key[[:space:]]*=" <<< "$block"; then
         problem "server/Cargo.toml: $key is missing from the Nandatown production dependency block"
       fi

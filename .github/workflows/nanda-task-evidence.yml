@@ -81,6 +81,6 @@ jobs:
           done
           exit 1
       - name: Native profile and independent offline verification
-        run: cargo test --locked -p nanda-task-evidence -p nanda-evidence-signing -p nanda-action-gate -p nanda-locp -p nanda-delegation
+        run: cargo test --locked -p nanda-task-evidence -p nanda-evidence-signing -p nanda-action-gate -p nanda-locp -p nanda-delegation -p nanda-disclosure
       - name: Native HTTP, authorization, storage and concurrency
         run: cargo test --locked -p nasiko-server --test nanda_task_evidence --test nanda_action_gate --test agent_state -- --test-threads=1

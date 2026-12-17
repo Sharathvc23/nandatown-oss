@@ -1,0 +1,21 @@
+{
+  "recorded_on": "2026-12-17",
+  "Town": "fb9603c39e634c8d5981470d6024c197264aa593",
+  "ARP": "b8fcc0e8def2aaf81e1c29286681a081e3b0b9d7",
+  "LOCP": "23b58b189d33e957d57d89bbb2e82c9870c50d7b",
+  "command": "python3 generate_disclosure_reference.py (external recorder)",
+  "source_files_sha256": {
+    "service/town_service/content.py": "78105bde335b580af59e3c78b1286a0f2f6ad9bb92063ef434623a6ee32f53b2",
+    "service/town_service/disclosure.py": "3fff40c230749b3409b03a3eeb70b6efae0f993ff40ff4b1364b75e2d53d1c1a",
+    "service/town_service/continuity_manifest.py": "c7627357ffae9a38447b81f01380579920f49e5fc2a1aefb6154d0e2a930cedc",
+    "service/town_service/continuity_consent.py": "4c738291c1a9fc10568478baca8ea929bfd6717a8dbae0573fad88a353bedcd2",
+    "service/town_service/continuity_memory.py": "0ab9d461cf5853d5ced1dc9dfa9efa71a929460c9274f7320fec9afc40143efc",
+    "service/town_service/continuity_policy.py": "3b9f36c2cdadc363002c43181ceaee1fe74c037f91dc80bb160bf6e13511a633",
+    "service/town_service/handoff_package.py": "4e9a7539b36c166754ddddd2b3a7419613bdb69032d6701d0013a8ee3b9f266c"
+  },
+  "reference_sha256": "7e524740d7bdcbab5e329bbad0a1aba59d5700abba8db7a572e829c93a52865a",
+  "generator_sha256": "534239c0386a5c5b08eee8e72ad049e3cc7bc8dc84ef5af46a06bf871f84d69b",
+  "execution_scope": "Unchanged original content.py functions/constants executed as AST with stdlib imports; unused lexical City import excluded, no stub. Only documents.redact-utf8/1 branch exercised. Original ARP canonicalizer/signer records explicit new native frame; no original Town handoff whole-stack compatibility claim.",
+  "fixture_keys": "Intentionally public Ed25519 seeds 3/11/21/22/31/32; no operational keys.",
+  "licenses": "Original MIT notices retained with trailing blank lines normalized."
+}

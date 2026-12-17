@@ -26,6 +26,7 @@ path = "src/bin/seed_fleet_demo.rs"
 nanda-action-gate = { workspace = true }
 nanda-locp = { workspace = true }
 nanda-delegation = { workspace = true }
+nanda-disclosure = { workspace = true }
 sm-signing = { workspace = true }
 nanda-task-evidence = { workspace = true }
 nanda-evidence-signing = { workspace = true }

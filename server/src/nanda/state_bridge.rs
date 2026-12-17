@@ -307,6 +307,17 @@ pub(crate) fn broker_router(
     );
     let peer = PeerLimit::new(&limits, state.config.agent_state_rate_limit_per_minute);
     Router::new()
+        .route("/api/nanda/document/prepare", post(document_prepare))
+        .route("/api/nanda/document/offer", post(document_offer))
+        .route(
+            "/api/nanda/document/context/{destination}",
+            get(document_context),
+        )
+        .route(
+            "/api/nanda/document/export/{id}/{consent}",
+            get(document_export),
+        )
+        .route("/api/nanda/document/import", post(document_import))
         .route("/api/nanda/agent-broker/propose", post(broker_propose))
         .route(
             "/api/nanda/agent-broker/candidates/{parent}",
@@ -366,4 +377,90 @@ async fn broker_read(
         .await
         .map(Json)
         .map_err(broker_failure)
+}
+
+async fn document_prepare(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(g): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    StateJson(r): StateJson<crate::nanda::disclosure::Prepare>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::disclosure::prepare(&app, &g, agent, r)
+        .await
+        .map(Json)
+        .map_err(broker_failure)
+}
+async fn document_offer(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(g): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    StateJson(r): StateJson<crate::nanda::disclosure::Offer>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::disclosure::offer(&app, &g, agent, r)
+        .await
+        .map(Json)
+        .map_err(broker_failure)
+}
+async fn document_context(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(g): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    Path(dest): Path<Uuid>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::disclosure::context(&app, &g, agent, dest)
+        .await
+        .map(Json)
+        .map_err(broker_failure)
+}
+async fn document_export(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(g): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    Path((id, consent)): Path<(Uuid, String)>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::disclosure::export(&app, &g, agent, id, &consent)
+        .await
+        .map(Json)
+        .map_err(broker_failure)
+}
+async fn document_import(
+    State(app): State<AppState>,
+    AuthenticatedAgent(agent): AuthenticatedAgent,
+    Extension(g): Extension<Arc<crate::nanda::actions::NativeGate>>,
+    StateJson(r): StateJson<crate::nanda::disclosure::Import>,
+) -> HttpResult<Json<serde_json::Value>> {
+    crate::nanda::disclosure::import(&app, &g, agent, r)
+        .await
+        .map(Json)
+        .map_err(broker_failure)
+}
+/// Narrow native cipher/CAS bridge; callers hold the owner authority row lock.
+pub(crate) async fn write_disclosure(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    agent: Uuid,
+    plan: &nanda_disclosure::ImportPlan,
+    expected: i64,
+    app: &AppState,
+) -> nanda_action_gate::Result<i64> {
+    let raw = serde_json::value::to_raw_value(&plan.value).map_err(|_| "disclosure_payload")?;
+    let bounded = BoundedPayload::new(&raw, app.config.agent_state_max_body_bytes)
+        .map_err(|_| "disclosure_payload_limit")?;
+    let cipher = PayloadCipher::for_agent(agent).map_err(|_| "disclosure_encryption")?;
+    let sealed = cipher.seal(Store::Kv, &plan.key, &bounded);
+    repo::nanda::import_disclosure(
+        tx,
+        repo::nanda::ImportWrite {
+            agent,
+            entry: &NewEntry {
+                key: &plan.key,
+                sealed_value: &sealed,
+            },
+            expected,
+            replay: plan.replay.as_ref().map(|v| v.version),
+            ttl: app.config.agent_state_ttl_days,
+            cipher: &cipher,
+            value: &plan.value,
+        },
+    )
+    .await
 }

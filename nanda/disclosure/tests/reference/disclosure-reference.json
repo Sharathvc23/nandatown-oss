@@ -1,0 +1,159 @@
+{
+  "format": "nanda.disclosure-reference/1",
+  "cases": [
+    {
+      "id": "unicode",
+      "input": {
+        "data": "YfCfpoBlzIFa",
+        "spans": [
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      "output": {
+        "text": "a[REDACTED]éZ",
+        "source_sha256": "b167d7e85ff38966299cb8eb645c7f3d1d894efdf79fc8aaf6127071948d4215",
+        "output_sha256": "e805ac7ab3bdb73c5cdc8eb8d4c21bfe93eaea5376d953078df697ad9d06e0e7",
+        "redactions": 1
+      }
+    },
+    {
+      "id": "cjk",
+      "input": {
+        "data": "56eY5a+G",
+        "spans": [
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "output": {
+        "text": "[REDACTED]",
+        "source_sha256": "062a2931da683a9897c5a0b597113b1e9fd0d5bfb63e2a5d7c88b724f7f55c02",
+        "output_sha256": "e54b74eb9192b48055c48d2062bffdd23469ef7d70f960ff1293a47f86c8eba2",
+        "redactions": 1
+      }
+    },
+    {
+      "id": "empty",
+      "input": {
+        "data": "",
+        "spans": []
+      },
+      "output": {
+        "text": "",
+        "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "redactions": 0
+      }
+    },
+    {
+      "id": "adjacent",
+      "input": {
+        "data": "YWJjZA==",
+        "spans": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            3
+          ]
+        ]
+      },
+      "output": {
+        "text": "[REDACTED][REDACTED]d",
+        "source_sha256": "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
+        "output_sha256": "0e6dcc115b67a22714f6f348075c2b54bb994b5e342a833ee1f89fbac2d7c5f8",
+        "redactions": 2
+      }
+    },
+    {
+      "id": "zero-span",
+      "input": {
+        "data": "cHVibGlj",
+        "spans": []
+      },
+      "output": {
+        "text": "public",
+        "source_sha256": "efa1f375d76194fa51a3556a97e641e61685f914d446979da50a551a4333ffd7",
+        "output_sha256": "efa1f375d76194fa51a3556a97e641e61685f914d446979da50a551a4333ffd7",
+        "redactions": 0
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "id": "reversed",
+      "input": {
+        "data": "YWI=",
+        "spans": [
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      "refused": true
+    },
+    {
+      "id": "overlap",
+      "input": {
+        "data": "YWI=",
+        "spans": [
+          [
+            0,
+            2
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      "refused": true
+    },
+    {
+      "id": "noncanonical",
+      "input": {
+        "data": "YQ",
+        "spans": []
+      },
+      "refused": true
+    },
+    {
+      "id": "bad-utf8",
+      "input": {
+        "data": "/w==",
+        "spans": []
+      },
+      "refused": true
+    },
+    {
+      "id": "boolean",
+      "input": {
+        "data": "YWI=",
+        "spans": [
+          [
+            false,
+            1
+          ]
+        ]
+      },
+      "refused": true
+    }
+  ],
+  "native_frame": {
+    "body": {
+      "format": "nanda.disclosure-approval/1",
+      "artifact_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "nonce": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "signature": "xuDNtrYbSZTTT6j9F7ow29URla1ZfvPYnM-bwfBL53TAlxkEDeD4LRTPnyMy9klMAhaOn5LextMu6uzxNJ36Dg",
+    "public_key": "43046bfe4092b3e94994eada15dcc20d8aaa07b658fd3954eb8e0efb8bdca5de"
+  }
+}
