@@ -15,6 +15,27 @@ use uuid::Uuid;
 
 const TOOL: &str = "lookup";
 
+struct PrivateUrls(Option<std::ffi::OsString>);
+impl PrivateUrls {
+    fn allow() -> Self {
+        let before = std::env::var_os("MCP_ALLOW_PRIVATE_URLS");
+        // SAFETY: every test in this binary is serialized with #[serial].
+        unsafe { std::env::set_var("MCP_ALLOW_PRIVATE_URLS", "true") };
+        Self(before)
+    }
+}
+impl Drop for PrivateUrls {
+    fn drop(&mut self) {
+        // SAFETY: the guard drops before the serialized test releases its lock.
+        unsafe {
+            match &self.0 {
+                Some(v) => std::env::set_var("MCP_ALLOW_PRIVATE_URLS", v),
+                None => std::env::remove_var("MCP_ALLOW_PRIVATE_URLS"),
+            }
+        }
+    }
+}
+
 /// What the stub answers `tools/call` with, and every tool name it was called with.
 #[derive(Clone)]
 struct Stub {
@@ -81,6 +102,7 @@ async fn init_admin(server: &common::TestServer) -> (String, Uuid) {
 /// Registers the stub as a connector, calls its tool through the gateway as a dispatched agent,
 /// and returns the gateway's response body and the recorded `(finish_reason, success)`.
 async fn call_tool_through_gateway(call_reply: Value) -> (Value, String, bool) {
+    let _private_urls = PrivateUrls::allow();
     let server = common::TestServer::start().await;
     let (owner_id, owner_uuid) = init_admin(&server).await;
     let agent_id: Uuid = sqlx::query_scalar(
@@ -91,8 +113,6 @@ async fn call_tool_through_gateway(call_reply: Value) -> (Value, String, bool) {
     .await
     .unwrap();
 
-    // SAFETY: serialized by `#[serial]`, as in mcp_e2e_agent_flow.rs.
-    unsafe { std::env::set_var("MCP_ALLOW_PRIVATE_URLS", "true") };
     let (backend_url, stub) = start_stub_mcp_backend(call_reply).await;
     let res = common::as_superuser(
         server.client.post(server.url("/api/mcp/connectors")),
@@ -107,8 +127,20 @@ async fn call_tool_through_gateway(call_reply: Value) -> (Value, String, bool) {
     let connector: Value = res.json().await.unwrap();
     let connector_id =
         Uuid::parse_str(connector["data"]["connector_id"].as_str().unwrap()).unwrap();
-    // SAFETY: serialized by `#[serial]`.
-    unsafe { std::env::remove_var("MCP_ALLOW_PRIVATE_URLS") };
+    // A tool stance does not enable its connector. Exercise the native
+    // configuration step before asking the gateway to dispatch this fixture.
+    let res = common::as_superuser(
+        server.client.put(server.url(&format!(
+            "/api/mcp/agents/{agent_id}/connectors/{connector_id}"
+        ))),
+        &owner_id,
+        "admin",
+    )
+    .json(&json!({"enabled": true}))
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(res.status(), 200, "the connector must be enabled");
     let res = common::as_superuser(
         server
             .client

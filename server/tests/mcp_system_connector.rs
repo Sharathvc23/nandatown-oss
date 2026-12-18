@@ -474,7 +474,7 @@ async fn system_connector_end_to_end_through_the_real_gateway() {
          — the DB column is the source of truth: {body:?}"
     );
 
-    // ── tools/list: exactly the two synced tools, bare (no connector prefix) ──
+    // ── tools/list: the two bare synced tools plus the native connection tool ──
     let res = mcp(json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}))
         .send()
         .await
@@ -486,8 +486,8 @@ async fn system_connector_end_to_end_through_the_real_gateway() {
     names.sort_unstable();
     assert_eq!(
         names,
-        vec![LIST_FILES, SAVE_FILE],
-        "tools/list must carry exactly the synced catalog's tools, un-namespaced: {body:?}"
+        vec![LIST_FILES, "nasiko_connect_toolkit", SAVE_FILE],
+        "tools/list must carry exactly the bare synced tools and native connection tool: {body:?}"
     );
 
     // ── tools/call save_file: reaches the stub, by its bare name ────────────

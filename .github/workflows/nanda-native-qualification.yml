@@ -88,6 +88,7 @@ jobs:
           cargo test --locked -p nasiko-server
           --test mcp_e2e_agent_flow --test mcp_permissions_v2
           --test mcp_agent_access_defaults --test mcp_gateway_auth
+          --test mcp_system_connector --test mcp_tool_call_error_billing
           --test admin_authz --test agent_hours --test router_flow
           --test hitl_orchestrator_pause --test deploy_env --test agent_resolver
           --test agent_target_resolver_seam --test maf_step_flow_retry --test maf_worker

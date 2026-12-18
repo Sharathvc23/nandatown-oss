@@ -25,7 +25,7 @@ With isolated Postgres, Redis and S3 test endpoints configured:
 
 ```sh
 cargo test --locked -p nasiko-server --test mcp_e2e_agent_flow --test mcp_agent_access_defaults --test mcp_gateway_auth -- --test-threads=1
-cargo test --locked -p nasiko-server --test mcp_system_connector nasiko_call_tool_runs_a_found_system_tool_identically_to_the_direct_call -- --test-threads=1
+cargo test --locked -p nasiko-server --test mcp_system_connector --test mcp_tool_call_error_billing -- --test-threads=1
 ```
 
 These tests use a controlled HTTP backend and the existing test workload runtime.
@@ -48,6 +48,11 @@ follow-up repairs confirmed fixture assumptions without changing runtime code:
   that connector and makes zero backend calls; native builtins remain visible.
 - Search savings accounts for the native connection builtin alongside the three
   existing meta tools, while retaining the exact savings-row assertions.
+- The system-connector manifest includes its two bare synced tools and the
+  native connection builtin, with an exact name-set assertion.
+- Billing fixtures enable their connector through the owner HTTP endpoint and
+  keep a scoped loopback allowance through dispatch. Their one-backend-call and
+  failure/success accounting assertions remain required.
 - Application test pools allow four connections: lifecycle routes hold a
   transaction while another native helper queries the pool. A one-connection
   fixture starves itself until its acquire timeout. Admin pools remain at one.
@@ -84,3 +89,11 @@ and worker suite passed 25; search savings passed 3. The earlier standalone
 MCP round-trip/access-default run also passed 4. Runtime, permission, signing and
 wire-format implementation were unchanged by this fixture follow-up. Exact-head
 CI and the combined contribution stack remain separate checks.
+
+The later combined snapshot `245128c5603d50a860917ef79c82c3d01645b66b`
+reproduced four additional fixture failures: the system manifest omitted the
+native builtin, and three billing cases were stopped by the disabled-connector
+gate before reaching the backend. The changes above repair their setup and
+expectations; native permission and billing implementation are unchanged. The
+native qualification workflow now runs both complete test files. Keep the raw
+workspace result separate from their subsequent targeted qualification.
