@@ -276,8 +276,9 @@ async fn deploy(
     };
     match outcome {
         Ok(status) => {
-            // Update the catalog URL + record deployment (fire-and-forget).
-            if let Some(agent_id) = resolve_agent_id_by_name(&state, &req.name).await {
+            // A registered deploy is acknowledged only after its catalog state commits.
+            // Keep the authorized UUID: a name may be reused while the runtime is deploying.
+            if let Some(agent_id) = resolved_agent_id {
                 let db = state.db.clone();
                 // Readiness-independent (a fresh k8s Deployment is never
                 // Ready by the time deploy() returns) — same fix as the
@@ -294,6 +295,31 @@ async fn deploy(
                 // row, not the request) would silently redeploy with no volume.
                 let spec_writable = spec.writable;
                 let spec_writable_path = spec.writable_path.clone();
+
+                let persisted = sqlx::query(
+                    "UPDATE agents SET url = COALESCE(NULLIF($1, ''), url), image = $2, status = 'running', writable = $4, writable_path = $5, updated_at = now() WHERE id = $3",
+                )
+                .bind(&endpoint)
+                .bind(&image)
+                .bind(agent_id)
+                .bind(spec_writable)
+                .bind(&spec_writable_path)
+                .execute(&db)
+                .await;
+                if !persisted.is_ok_and(|result| result.rows_affected() == 1) {
+                    // The provider may already have deployed. Do not acknowledge durability,
+                    // claim no effect, or issue another provider call as compensation.
+                    tracing::error!(%agent_id, "deploy: runtime accepted but catalog persistence is unconfirmed");
+                    return (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        Json(serde_json::json!({
+                            "error": "deployment_catalog_persistence_unconfirmed",
+                            "reconciliation_required": true,
+                            "agent_id": agent_id,
+                        })),
+                    )
+                        .into_response();
+                }
 
                 // Probe the agent's card and persist `transport_path` (plus
                 // description/skills/tags/capabilities) — the same probe the
@@ -315,20 +341,6 @@ async fn deploy(
                 ));
 
                 tokio::spawn(async move {
-                    // Write the live endpoint URL + running status + image back to
-                    // the catalog, so restart (which needs `image` to redeploy) works
-                    // for agents deployed through this ad-hoc path too.
-                    let _ = sqlx::query(
-                        "UPDATE agents SET url = COALESCE(NULLIF($1, ''), url), image = $2, status = 'running', writable = $4, writable_path = $5, updated_at = now() WHERE id = $3",
-                    )
-                    .bind(&endpoint)
-                    .bind(&image)
-                    .bind(agent_id)
-                    .bind(spec_writable)
-                    .bind(&spec_writable_path)
-                    .execute(&db)
-                    .await;
-
                     // A first-time deploy-by-image has no agent_builds row (no
                     // server-side build job ran) — ensure_deployment_tracked
                     // synthesizes one so the crash-loop guardian (EE) still sees

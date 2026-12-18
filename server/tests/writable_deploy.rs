@@ -99,3 +99,123 @@ async fn deploy_persists_writable_so_restart_keeps_the_mount() {
 
     server.cleanup().await;
 }
+
+#[tokio::test]
+#[serial]
+async fn deploy_refuses_success_when_catalog_write_fails() {
+    let server = common::TestServer::start().await;
+    let uid = init_admin(&server).await;
+    let agent = seed_agent(&server, uid, "wr-write-error").await;
+    sqlx::raw_sql("CREATE FUNCTION reject_writable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic catalog refusal'; END; $$; CREATE TRIGGER refuse_writable BEFORE UPDATE ON agents FOR EACH ROW WHEN (NEW.writable) EXECUTE FUNCTION reject_writable();")
+        .execute(&server.db).await.unwrap();
+    let response = deploy(&server, uid, json!({"image":"nasiko/echo:1.0.0", "name":"wr-write-error", "writable":true, "writable_path":"/app/data"})).await;
+    let status = response.status();
+    let body: Value = response.json().await.unwrap();
+    let (writable, _) = stored(&server, agent).await;
+    let deployed = server.runtime.deployed_specs().len();
+    server.cleanup().await;
+    assert_eq!(
+        deployed, 1,
+        "the runtime deploy happened; failure must not claim no effect"
+    );
+    assert_eq!(status, reqwest::StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["error"], "deployment_catalog_persistence_unconfirmed");
+    assert_eq!(body["reconciliation_required"], true);
+    assert!(!writable);
+}
+
+#[tokio::test]
+#[serial]
+async fn deploy_refuses_success_when_catalog_update_affects_no_rows() {
+    let server = common::TestServer::start().await;
+    let uid = init_admin(&server).await;
+    let agent = seed_agent(&server, uid, "wr-no-row").await;
+    sqlx::raw_sql("CREATE FUNCTION suppress_writable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END; $$; CREATE TRIGGER suppress_writable BEFORE UPDATE ON agents FOR EACH ROW WHEN (NEW.writable) EXECUTE FUNCTION suppress_writable();")
+        .execute(&server.db).await.unwrap();
+    let response = deploy(&server, uid, json!({"image":"nasiko/echo:1.0.0", "name":"wr-no-row", "writable":true, "writable_path":"/app/data"})).await;
+    let status = response.status();
+    let body: Value = response.json().await.unwrap();
+    let (writable, _) = stored(&server, agent).await;
+    server.cleanup().await;
+    assert_eq!(status, reqwest::StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["error"], "deployment_catalog_persistence_unconfirmed");
+    assert_eq!(body["reconciliation_required"], true);
+    assert!(!writable);
+}
+
+#[tokio::test]
+#[serial]
+async fn deploy_waits_for_catalog_commit_before_acknowledging() {
+    use std::time::Duration;
+    let server = common::TestServer::start().await;
+    let uid = init_admin(&server).await;
+    let agent = seed_agent(&server, uid, "wr-lock").await;
+    let external = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect_with(server.db.connect_options().as_ref().clone())
+        .await
+        .unwrap();
+    let mut lock = external.begin().await.unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock(82421)")
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    // Hold only the post-deploy writable write; unrelated admission writes may proceed.
+    sqlx::raw_sql("CREATE FUNCTION hold_writable_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(82421); RETURN NEW; END; $$; CREATE TRIGGER hold_writable_commit BEFORE UPDATE ON agents FOR EACH ROW WHEN (NEW.writable) EXECUTE FUNCTION hold_writable_commit();")
+        .execute(&server.db).await.unwrap();
+    let request = common::as_superuser(server.client.post(server.url("/api/containers")), &uid.to_string(), "admin")
+        .json(&json!({"image":"nasiko/echo:1.0.0", "name":"wr-lock", "writable":true, "writable_path":"/app/data"}));
+    let mut pending = tokio::spawn(async move { request.send().await.unwrap() });
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let blocked: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'UPDATE agents SET url = COALESCE%')")
+                .fetch_one(&external).await.unwrap();
+            if blocked { break; }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.expect("catalog update must reach the held commit gate");
+    assert_eq!(
+        server.runtime.deployed_specs().len(),
+        1,
+        "runtime deploy must precede the blocked catalog write"
+    );
+    let early = tokio::time::timeout(Duration::from_secs(1), &mut pending).await;
+    let premature = early.is_ok();
+    lock.rollback().await.unwrap();
+    let response = match early {
+        Ok(result) => result.unwrap(),
+        Err(_) => tokio::time::timeout(Duration::from_secs(10), pending)
+            .await
+            .unwrap()
+            .unwrap(),
+    };
+    let status = response.status();
+    let (writable, path) = stored(&server, agent).await;
+    external.close().await;
+    server.cleanup().await;
+    assert!(
+        !premature,
+        "201 must wait for the durable catalog write while its commit is held"
+    );
+    assert_eq!(status, reqwest::StatusCode::CREATED);
+    assert!(writable);
+    assert_eq!(path.as_deref(), Some("/app/data"));
+}
+
+#[tokio::test]
+#[serial]
+async fn deploy_unregistered_image_retains_legacy_success() {
+    let server = common::TestServer::start().await;
+    let uid = init_admin(&server).await;
+    let response = deploy(
+        &server,
+        uid,
+        json!({"image":"nasiko/echo:1.0.0", "name":"wr-unregistered"}),
+    )
+    .await;
+    let status = response.status();
+    let deployed = server.runtime.deployed_specs().len();
+    server.cleanup().await;
+    assert_eq!(status, reqwest::StatusCode::CREATED);
+    assert_eq!(deployed, 1);
+}
