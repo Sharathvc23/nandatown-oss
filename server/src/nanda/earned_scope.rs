@@ -176,21 +176,23 @@ async fn test(
 #[serde(deny_unknown_fields)]
 struct Observation {
     expected_revision: u64,
-    receipt: Value,
+    receipt: Box<serde_json::value::RawValue>,
 }
 async fn observe(
     claims: Claims,
     Extension(gate): Extension<Arc<NativeGate>>,
     Json(req): Json<Observation>,
 ) -> Http {
-    let raw = serde_json::to_vec(&req.receipt).map_err(|_| failure("earned_observation"))?;
+    // Preserve offered bytes until the strict receipt parser has checked them.
+    // A serde Value would erase duplicate members before verification.
+    let raw = req.receipt.get().as_bytes();
     let value = gate
         .mutate(
             owner(&claims)?,
             Some(req.expected_revision),
             |state, _, signer| {
                 let inserted =
-                    Registry::ingest(state, &raw, signer, chrono::Utc::now().timestamp())?;
+                    Registry::ingest(state, raw, signer, chrono::Utc::now().timestamp())?;
                 Ok(json!({"owner_revision":state.revision,"inserted":inserted}))
             },
         )

@@ -1657,6 +1657,30 @@ async fn earned_scope_native_probation_receipts_replay_and_isolation() {
         },
         chrono::Utc::now().timestamp(),
     );
+    let raw = serde_json::to_string(&receipt).unwrap();
+    let duplicate_members = raw.replacen(
+        "\"version\":\"arp/0.2\"",
+        "\"version\":\"arp/0.2\",\"version\":\"arp/0.2\"",
+        1,
+    );
+    assert_ne!(raw, duplicate_members);
+    let refused = common::as_superuser(
+        f.server
+            .client
+            .post(format!("{}/api/nanda/earned-scope/observation", f.url)),
+        &f.owner.to_string(),
+        "admin",
+    )
+    .header("content-type", "application/json")
+    .body(format!(
+        "{{\"expected_revision\":{},\"receipt\":{}}}",
+        state.revision, duplicate_members
+    ))
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(refused.status(), 400);
+    assert_eq!(f.held().await.revision, state.revision);
     f.earned_post(
         "/observation",
         json!({"expected_revision":state.revision,"receipt":receipt}),
