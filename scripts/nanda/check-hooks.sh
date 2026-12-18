@@ -141,7 +141,7 @@ check_native_evidence_hooks() {
       in_block && /^[[:space:]]*$/ { in_block = 0 }
       in_block { print }
     ' "$root/server/Cargo.toml")"
-    for key in nanda-task-evidence nanda-evidence-signing nanda-locp nanda-delegation nanda-disclosure; do
+    for key in nanda-task-evidence nanda-evidence-signing nanda-locp nanda-delegation nanda-disclosure nanda-earned-scope; do
       if ! grep -qE "^$key[[:space:]]*=" <<< "$block"; then
         problem "server/Cargo.toml: $key is missing from the Nandatown production dependency block"
       fi
@@ -166,6 +166,14 @@ check_action_hooks() {
   require_hook 'mcp-gateway/Cargo.toml' '^nanda-action-gate' 'dispatcher action dependency'
 }
 
+check_earned_scope_hooks() {
+  require_hook 'server/src/nanda/actions.rs' 'nanda_earned_scope::EarnedScopeGuard' 'earned scope guard installation'
+  require_hook 'server/src/nanda/actions.rs' 'earned_scope::routes' 'earned scope owner routes'
+  require_hook 'server/src/nanda/actions.rs' 'Registry::record_block' 'earned scope refusal recording'
+  require_hook 'nanda/action-gate/src/state.rs' 'params\["nanda.earned-scope"\]' 'earned scope signed decision reference'
+}
+
+check_earned_scope_hooks
 check_workspace_hooks
 check_shared_dependencies
 check_crates

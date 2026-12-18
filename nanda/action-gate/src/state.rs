@@ -468,6 +468,13 @@ impl Owner {
         {
             params["nanda.delegation"] = reference.clone();
         }
+        if let Some(reference) = self
+            .operations
+            .get(&id)
+            .and_then(|op| op.constraints.get("earned_scope_evidence"))
+        {
+            params["nanda.earned-scope"] = reference.clone();
+        }
         self.decision(signer, id, op.policy_id, "authorized", params, now)?;
         self.spent += 1;
         self.policies

@@ -27,6 +27,7 @@ nanda-action-gate = { workspace = true }
 nanda-locp = { workspace = true }
 nanda-delegation = { workspace = true }
 nanda-disclosure = { workspace = true }
+nanda-earned-scope = { workspace = true }
 sm-signing = { workspace = true }
 nanda-task-evidence = { workspace = true }
 nanda-evidence-signing = { workspace = true }

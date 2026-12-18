@@ -1,0 +1,11 @@
+{
+  "implementation": "Native Rust selected application profile; no Python runtime or private package dependency",
+  "stack_base": "Sharathvc23/nandatown-oss@3f7f9df2a4a70dba1a2d4457a33c2e094303f376",
+  "calibration_source": "projnanda/nandatown@9ae98f40669f2f04e9071e8e3c1cfffb9b1f59bb:src/nandatown/layers/trust_calibrated.py",
+  "calibration_source_license": "Apache-2.0 (Town repository)",
+  "experiment_design": "Sharathvc23/earned-scope-sim@faf5f42528c4fc3a832e43a36b9986262e7162b9",
+  "arp_framing": "Existing nanda-task-evidence attestation writer/verifier; retained original ARP provenance and notices",
+  "provider_fixture": "Existing ../action-gate/tests/reference/action-reference.json, unchanged",
+  "test_keys": "Explicitly public deterministic fixture seeds; no deployment or real principal keys",
+  "limits": "Selected native reservation profile; no full simulator, CalAt wire, actual blinding or model qualification claim"
+}

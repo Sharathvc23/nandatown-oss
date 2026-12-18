@@ -313,3 +313,13 @@ Each phase ships as a series of small pull requests from `nanda/<phase>-<slice>`
 | `ui` | Opens the web UI's Lab page |
 
 The old top-level names stay as hidden aliases for one release after the cutover.
+
+## Earned Scope follow-up
+
+The optional [earned autonomy profile](NANDA_EARNED_SCOPE.md) reuses the native
+action guard, encrypted owner extension, ARP observations and existing dispatcher.
+It adds an owner-authenticated management module and guard registration inside
+NANDA-owned paths, and a dependency in the existing guarded NANDA block. The
+existing ACT AAE decision includes the coarse scope/level/mode reference. Hook
+checks protect guard installation, routes, refusal recording and that reference;
+no second runtime, Python sidecar or monetary policy is introduced.

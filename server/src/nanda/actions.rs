@@ -348,6 +348,13 @@ impl Gate for NativeGate {
                 // denial can append evidence, but cannot consume an allowance.
                 let _ = self
                     .mutate(call.owner, None, |state, _, signer| {
+                        nanda_earned_scope::Registry::record_block(
+                            state,
+                            id,
+                            reason,
+                            signer,
+                            chrono::Utc::now().timestamp(),
+                        )?;
                         let policy = state
                             .operations
                             .get(&id)
@@ -405,6 +412,7 @@ pub fn from_env(db: PgPool, flow_timeout_secs: i64) -> Option<Arc<NativeGate>> {
         guards: vec![
             Arc::new(nanda_locp::native::LocpGuard),
             Arc::new(nanda_delegation::DelegationGuard),
+            Arc::new(nanda_earned_scope::EarnedScopeGuard),
         ],
         flow_timeout_secs,
     }))
@@ -440,6 +448,7 @@ pub fn router(state: &AppState, gate: Arc<NativeGate>) -> Router<AppState> {
         .merge(super::locp::routes())
         .merge(super::delegation::routes())
         .merge(super::disclosure::routes())
+        .merge(super::earned_scope::routes())
         .layer(Extension(gate))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn_with_state(

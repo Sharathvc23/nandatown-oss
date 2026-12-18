@@ -56,6 +56,7 @@ nanda-action-gate = { path = "nanda/action-gate" }
 nanda-locp = { path = "nanda/locp" }
 nanda-delegation = { path = "nanda/delegation" }
 nanda-disclosure = { path = "nanda/disclosure" }
+nanda-earned-scope = { path = "nanda/earned-scope" }
 sm-signing = { path = "vendor/sm-signing/rust", default-features = false, features = ["ed25519"] }
 # Third-party crates only NANDA code declares. If an upstream sync starts declaring one of
 # these too, cargo rejects the duplicate key: delete ours and use upstream's.

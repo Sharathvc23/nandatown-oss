@@ -5,6 +5,7 @@
 //! No network, key enrollment, action dispatch or inference is performed.
 #![forbid(unsafe_code)]
 
+pub mod attestation;
 pub mod bindings;
 pub mod document;
 mod exchange;

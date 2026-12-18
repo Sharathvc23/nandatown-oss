@@ -23,6 +23,8 @@ fixture() {
   cp "$repo/server/src/agent_state/mod.rs" "$dir/server/src/agent_state/mod.rs"
   cp "$repo/server/src/agent_state/repo.rs" "$dir/server/src/agent_state/repo.rs"
   cp "$repo/server/src/state.rs" "$dir/server/src/state.rs"
+  mkdir -p "$dir/server/src/nanda"
+  cp "$repo/server/src/nanda/actions.rs" "$dir/server/src/nanda/actions.rs"
   mkdir -p "$dir/server/src/mcp/handlers"
   cp "$repo/server/src/mcp/handlers/gateway.rs" "$dir/server/src/mcp/handlers/gateway.rs"
   mkdir -p "$dir/mcp-gateway/src/provider"
@@ -95,6 +97,13 @@ for entry in 'server/src/mcp/handlers/gateway.rs|token_digest: nanda_action_gate
   expect_fail "$reason removed" "$dir" "$reason"
 done
 
+
+for entry in 'server/src/nanda/actions.rs|nanda_earned_scope::EarnedScopeGuard|earned scope guard installation' 'server/src/nanda/actions.rs|earned_scope::routes|earned scope owner routes' 'server/src/nanda/actions.rs|Registry::record_block|earned scope refusal recording' 'nanda/action-gate/src/state.rs|params["nanda.earned-scope"]|earned scope signed decision reference'; do
+  file="${entry%%|*}"; rest="${entry#*|}"; line="${rest%%|*}"; reason="${rest#*|}"
+  dir="$(fixture "earned-${reason// /-}")"
+  drop_line "$dir/$file" "$line"
+  expect_fail "$reason removed" "$dir" "$reason"
+done
 
 dir="$(fixture members-dropped)"
 drop_line "$dir/Cargo.toml" '"nanda/*",'

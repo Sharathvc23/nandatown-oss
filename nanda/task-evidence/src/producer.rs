@@ -39,12 +39,26 @@ fn issue(
     action: Value,
     extension: Option<Value>,
 ) -> Checked<Value> {
+    issue_linked(signer, id, at, action, extension, None)
+}
+
+pub(crate) fn issue_linked(
+    signer: &dyn Signer,
+    id: Uuid,
+    at: &str,
+    action: Value,
+    extension: Option<Value>,
+    previous: Option<&str>,
+) -> Checked<Value> {
     utc_second(at)?;
     let did = identity(signer)?;
     let mut record = json!({"version":"arp/0.2","receipt_id":id.to_string(),"issuer_did":did,
         "principal_did":did,"issued_at":at,"action":action});
     if let Some(extension) = extension {
         record["extensions"] = json!({"agencyreceipts.ai.task_acceptance":extension});
+    }
+    if let Some(previous) = previous {
+        record["previous_receipt_hash"] = json!(previous);
     }
     let sig = signer
         .sign(&canonical(&record, false)?)

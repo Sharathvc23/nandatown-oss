@@ -1520,3 +1520,345 @@ async fn native_document_current_withdrawal_policy_and_dispute_block_import() {
         f.server.cleanup().await;
     }
 }
+
+// Earned Scope uses the same native fixture, sender and independently durable
+// provider as ACT. Synthetic signed observations qualify admission semantics;
+// these are not measurements of a deployed model's reliability.
+impl Fixture {
+    async fn earned_post(&self, path: &str, body: Value) -> Value {
+        let response = common::as_superuser(
+            self.server
+                .client
+                .post(format!("{}/api/nanda/earned-scope{path}", self.url)),
+            &self.owner.to_string(),
+            "admin",
+        )
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+        let status = response.status();
+        let value: Value = response.json().await.unwrap();
+        assert!(status.is_success(), "{path}: {status} {value}");
+        value
+    }
+    async fn earned(maximum: u64) -> (Self, Uuid, nanda_earned_scope::Config) {
+        let mut f = Self::guarded(
+            maximum,
+            vec![Arc::new(nanda_earned_scope::EarnedScopeGuard)],
+        )
+        .await;
+        f.terms.required_checks = vec![nanda_earned_scope::CHECK.into()];
+        f.policy().await;
+        f.activate().await;
+        let scope = Uuid::new_v4();
+        let did = |seed: u8| {
+            let key = sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[seed; 32]).unwrap();
+            sm_signing::did_key(sm_signing::SigAlg::Ed25519, &key.public_key_bytes())
+        };
+        let config = nanda_earned_scope::Config {
+            agent_id: f.terms.agent_id,
+            connector_id: f.connector,
+            tool: "reserve".into(),
+            resources: vec!["qualification-slot".into()],
+            routine_resources: vec!["qualification-slot".into()],
+            playbook_digest: digest(b"native-reservation-playbook"),
+            subject_did: did(40),
+            principal_did: did(3),
+            counterparty_did: did(41),
+            reviewer_did: Some(did(42)),
+            proctors: (20_u8..23)
+                .map(|seed| nanda_earned_scope::Proctor {
+                    did: did(seed),
+                    independence_group: format!("fixture-group-{seed}"),
+                })
+                .collect(),
+            expires_at: f.terms.expires_at,
+        };
+        f.earned_post(
+            "",
+            json!({"expected_revision":f.held().await.revision,"scope_id":scope,"config":config}),
+        )
+        .await;
+        f.earned_post("/bind",json!({"expected_revision":f.held().await.revision,"scope_id":scope,"policy_id":f.terms.policy_id})).await;
+        (f, scope, config)
+    }
+}
+
+fn earned_receipt(
+    owner: &Owner,
+    key: &dyn sm_signing::Signer,
+    scope: Uuid,
+    playbook: &str,
+    event: nanda_earned_scope::Event,
+    now: i64,
+) -> Value {
+    let registry = nanda_earned_scope::Registry::read(owner).unwrap();
+    let did = sm_signing::did_key(sm_signing::SigAlg::Ed25519, &key.public_key_bytes());
+    let head = registry.heads.get(&did);
+    let payload = nanda_earned_scope::Observation {
+        format: nanda_earned_scope::PROFILE.into(),
+        scope_id: scope,
+        playbook_digest: playbook.into(),
+        sequence: head.map_or(1, |h| h.sequence + 1),
+        event,
+    };
+    let at = chrono::DateTime::from_timestamp(now, 0)
+        .unwrap()
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string();
+    nanda_task_evidence::attestation::issue(
+        key,
+        Uuid::new_v4(),
+        &at,
+        json!(payload),
+        head.map(|h| h.link.as_str()),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+#[serial]
+async fn earned_scope_native_probation_receipts_replay_and_isolation() {
+    use nanda_earned_scope::{Event, Mode, Registry, TicketKind};
+    let (f, scope, config) = Fixture::earned(8).await;
+    let op = f.prepare().await;
+    assert!(f.call(op, 1).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    let state = f.held().await;
+    assert_eq!(
+        Registry::read(&state).unwrap().scopes[&scope].tickets[0].kind,
+        TicketKind::GuardBlock
+    );
+    assert_eq!(state.spent, 0);
+    f.earned_post(
+        "/approve",
+        json!({"expected_revision":state.revision,"operation_id":op}),
+    )
+    .await;
+    assert!(f.call(op, 2).await.get("error").is_none());
+    assert_eq!(f.provider.effects().await, 1);
+    let state = f.held().await;
+    let claim: &Value = &state.operations[&op].constraints["earned_scope_claim"];
+    assert_eq!(claim["mode"], "supervised");
+    assert_eq!(
+        state.decisions.last().unwrap()["action"]["params"]["nanda.earned-scope"]["mode"],
+        "supervised"
+    );
+    let cp = sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[41; 32]).unwrap();
+    let receipt = earned_receipt(
+        &state,
+        cp.as_ref(),
+        scope,
+        &config.playbook_digest,
+        Event::Outcome {
+            operation_id: op,
+            severe: false,
+        },
+        chrono::Utc::now().timestamp(),
+    );
+    f.earned_post(
+        "/observation",
+        json!({"expected_revision":state.revision,"receipt":receipt}),
+    )
+    .await;
+    let state = f.held().await;
+    let revision = state.revision;
+    assert_eq!(
+        Registry::read(&state).unwrap().scopes[&scope].outcomes[0].mode,
+        Mode::Supervised
+    );
+    let duplicate = f
+        .earned_post(
+            "/observation",
+            json!({"expected_revision":revision,"receipt":receipt}),
+        )
+        .await;
+    assert_eq!(duplicate["inserted"], false);
+    assert_eq!(f.held().await.revision, revision);
+    f.call(op, 3).await;
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(f.held().await.revision, revision);
+    let unauth = f
+        .server
+        .client
+        .get(format!("{}/api/nanda/earned-scope", f.url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauth.status(), 401);
+    let alien = common::as_superuser(
+        f.server
+            .client
+            .get(format!("{}/api/nanda/earned-scope", f.url)),
+        &Uuid::new_v4().to_string(),
+        "admin",
+    )
+    .send()
+    .await
+    .unwrap();
+    assert!(!alien.status().is_success());
+    f.earned_post(
+        "/revoke",
+        json!({"expected_revision":revision,"scope_id":scope}),
+    )
+    .await;
+    let second = f.prepare().await;
+    assert!(f.call(second, 4).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+    f.server.cleanup().await;
+}
+
+#[tokio::test]
+#[serial]
+async fn earned_scope_native_shared_budget_is_atomic_and_rolls_back_with_evidence() {
+    use nanda_earned_scope::{Event, Level, Registry, Stratum, TestKind};
+    let (f, scope, config) = Fixture::earned(1000).await;
+    let now = chrono::Utc::now().timestamp();
+    // Seed the native journal from real signatures and the same pure transition
+    // functions, inside the native SQL transaction. These seed observations are
+    // synthetic; only the calls below exercise the independent provider.
+    f.gate
+        .mutate(f.owner, None, |state, _, signer| {
+            let keys: Vec<_> = (20_u8..23)
+                .map(|n| sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[n; 32]).unwrap())
+                .collect();
+            for stratum in [Stratum::Routine, Stratum::Boundary] {
+                for _ in 0..54 {
+                    let t = Registry::test(
+                        state,
+                        scope,
+                        Uuid::new_v4(),
+                        TestKind::Proctor,
+                        stratum,
+                        now,
+                    )?;
+                    for key in &keys {
+                        let receipt = earned_receipt(
+                            state,
+                            key.as_ref(),
+                            scope,
+                            &config.playbook_digest,
+                            Event::Score {
+                                task_id: t.id,
+                                severe: false,
+                                confidence_bps: 9900,
+                            },
+                            now,
+                        );
+                        Registry::ingest(state, &canonical(&receipt)?, signer, now)?;
+                    }
+                }
+            }
+            let cp = sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[41; 32]).unwrap();
+            let guards: Vec<Arc<dyn nanda_action_gate::state::Guard>> =
+                vec![Arc::new(nanda_earned_scope::EarnedScopeGuard)];
+            for _ in 0..60 {
+                let id = Uuid::new_v4();
+                state.prepare(
+                    id,
+                    f.terms.policy_id,
+                    nanda_action_gate::state::Request {
+                        resource: "qualification-slot".into(),
+                        quantity: 1,
+                    },
+                    now + 300,
+                    now,
+                )?;
+                Registry::approve(state, id, now)?;
+                let call = nanda_action_gate::Call {
+                    owner: f.owner,
+                    generic_transport: true,
+                    agent: f.terms.agent_id,
+                    connector: f.connector,
+                    endpoint: f.provider.profile.endpoint.clone(),
+                    flow: Some(f.terms.flow_id.clone()),
+                    tool: "reserve".into(),
+                    arguments: json!({"resource":"qualification-slot","quantity":1}),
+                    http: None,
+                };
+                state.claim(signer, &call, id, &json!({}), &guards, now)?;
+                let receipt = earned_receipt(
+                    state,
+                    cp.as_ref(),
+                    scope,
+                    &config.playbook_digest,
+                    Event::Outcome {
+                        operation_id: id,
+                        severe: false,
+                    },
+                    now,
+                );
+                Registry::ingest(state, &canonical(&receipt)?, signer, now)?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let state = f.held().await;
+    assert_eq!(
+        Registry::read(&state).unwrap().scopes[&scope].level,
+        Level::L1
+    );
+    let a = f.prepare().await;
+    let b = f.prepare().await;
+    let c = f.prepare().await;
+    let d = f.prepare().await;
+    let e = f.prepare().await;
+    let before = json!(f.held().await);
+    sqlx::raw_sql("CREATE FUNCTION fixture_fail_action_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected journal failure'; END $$; CREATE TRIGGER fixture_action_write_failure BEFORE UPDATE ON nanda_action_owners FOR EACH ROW EXECUTE FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    assert!(f.call(a, 1).await.get("error").is_some());
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(json!(f.held().await), before);
+    sqlx::raw_sql("DROP TRIGGER fixture_action_write_failure ON nanda_action_owners; DROP FUNCTION fixture_fail_action_write()").execute(&f.server.db).await.unwrap();
+    let (aa, bb, cc, dd, ee) = tokio::join!(
+        f.call(a, 2),
+        f.call(b, 3),
+        f.call(c, 4),
+        f.call(d, 5),
+        f.call(e, 6)
+    );
+    let replies = [aa, bb, cc, dd, ee];
+    assert_eq!(
+        replies.iter().filter(|v| v.get("error").is_none()).count(),
+        4,
+        "{replies:?}"
+    );
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 4);
+    assert_eq!(f.provider.effects().await, 4);
+    let state = f.held().await;
+    let r = Registry::read(&state).unwrap();
+    assert_eq!(r.canary_used, 4);
+    // Reconstruct the gate from the durable encrypted row. No in-memory counter
+    // is authoritative, and replaying a claimed operation spends nothing.
+    let restored = NativeGate::new(
+        f.server.db.clone(),
+        Settings {
+            format: "nanda.action-bindings/1".into(),
+            tenant_id: f.tenant,
+            bindings: vec![Binding {
+                connector_id: f.connector,
+                tool: "reserve".into(),
+                profile: f.provider.profile.clone(),
+            }],
+        },
+        Arc::from(sm_signing::load_signer(sm_signing::SigAlg::Ed25519, &[3; 32]).unwrap()),
+        3600,
+    )
+    .unwrap();
+    assert_eq!(
+        Registry::read(&restored.read(f.owner).await.unwrap())
+            .unwrap()
+            .canary_used,
+        4
+    );
+    let revision = state.revision;
+    for op in [a, b, c, d, e] {
+        if state.operations[&op].state != "prepared" {
+            f.call(op, 10).await;
+        }
+    }
+    assert_eq!(f.held().await.revision, revision);
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 4);
+    f.server.cleanup().await;
+}

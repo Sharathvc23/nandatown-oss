@@ -3,6 +3,7 @@
 pub mod actions;
 pub mod delegation;
 pub mod disclosure;
+pub mod earned_scope;
 pub mod locp;
 
 use axum::Router;
