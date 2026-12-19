@@ -60,6 +60,6 @@ jobs:
       - name: Install existing native build prerequisites
         run: sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler libprotobuf-dev
       - name: Check changed Rust formatting
-        run: rustfmt --edition 2024 --check server/src/admin/routes.rs server/tests/writable_deploy.rs
+        run: rustfmt --edition 2024 --check server/src/admin/routes.rs server/src/agents/utils.rs server/src/agents/catalog_deploy.rs server/src/seed.rs server/tests/writable_deploy.rs
       - name: Qualify HTTP acknowledgement against durable catalogue state
         run: cargo test --locked -p nasiko-server --test writable_deploy -- --test-threads=1

@@ -278,13 +278,17 @@ pub async fn seed_agents_if_configured(state: &AppState) {
                 // SEED_AGENTS deploys straight via runtime.deploy() with no
                 // agent_builds row behind it — without this, the crash-loop
                 // guardian (EE) never sees this agent (docs/CRASH_GUARDIAN_REPORT.md §5.1).
-                crate::agents::utils::ensure_deployment_tracked(
+                if let Err(error) = crate::agents::utils::ensure_deployment_tracked(
                     &state.db,
                     agent.id,
                     Some(owner_id),
                     image,
+                    &spec.ports,
                 )
-                .await;
+                .await
+                {
+                    tracing::error!(%error, agent_id = %agent.id, "seed deployed but deployment tracking is unconfirmed");
+                }
 
                 // Fetch the agent card once the container is healthy. In the background: the
                 // wait can be long (see `fetch_agent_card_with_retry`), and the next seed agent
@@ -644,8 +648,17 @@ async fn deploy_internal_agent(
     .bind(&agent_url)
     .execute(&state.db)
     .await;
-    crate::agents::utils::ensure_deployment_tracked(&state.db, agent_id, Some(owner_id), image)
-        .await;
+    crate::agents::utils::ensure_deployment_tracked(
+        &state.db,
+        agent_id,
+        Some(owner_id),
+        image,
+        &spec.ports,
+    )
+    .await
+    .map_err(|error| {
+        format!("internal agent deployed but deployment tracking is unconfirmed: {error}")
+    })?;
     tokio::spawn(crate::agents::utils::fetch_agent_card_with_retry(
         state.db.clone(),
         state.http_client.clone(),
