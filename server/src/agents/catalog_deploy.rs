@@ -129,8 +129,9 @@ pub async fn deploy(
         agent.id,
         Some(agent.owner_id),
         &image,
+        &spec.ports,
     )
-    .await;
+    .await?;
     Ok(Deployed { url, image })
 }
 

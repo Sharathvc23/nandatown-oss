@@ -266,6 +266,25 @@ wake.
 
 **restart** picks up any secrets you've changed since the last deploy. On a runtime that can replace a running agent in place it does so one instance at a time, so the agent stays available and keeps its replica bounds; otherwise (the agent is stopped, a fresh image pull was requested, or the runtime cannot) it destroys and recreates the container. **stop/start** just pause and resume without changing configuration.
 
+Registered image deployments record the effective image and complete port list in
+`agent_deployments.spec_image` and `spec_ports` before returning `201`. Startup
+recovery and restart reuse those inputs. A service deployed on port 8080 therefore
+keeps 8080 instead of inheriting the schema's historical 8000 default. Seed and
+catalogue recovery deployments also record their effective ports.
+
+If the workload was accepted but its tracking write fails, deployment returns
+`503` with `deployment_tracking_persistence_unconfirmed` and
+`reconciliation_required: true`. Inspect the existing workload and catalogue
+before retrying: this response does not mean that no container was created.
+This change does not rewrite older deployment history. Reconcile an older
+record against independently retained image/port configuration, then perform
+an explicit owner-authorized deployment to record corrected inputs.
+
+`cargo test --locked -p nasiko-server --test writable_deploy -- --test-threads=1`
+checks HTTP acknowledgement, real Postgres persistence, tracking refusal and
+two stopped-agent restart cycles using the existing fake runtime. Real Docker
+and selected-host recovery require separate deployment qualification.
+
 ### Scaling
 
 Every agent runs one replica; `nasiko scale <agent> <n>` sets a fixed count. An agent that may be

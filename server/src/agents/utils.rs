@@ -250,15 +250,14 @@ pub(crate) async fn ensure_deployment_tracked(
     agent_id: Uuid,
     owner_id: Option<Uuid>,
     image: &str,
-) {
+    ports: &[u16],
+) -> Result<(), sqlx::Error> {
     let existing_build_id: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM agent_builds WHERE agent_id = $1 ORDER BY created_at DESC LIMIT 1",
     )
     .bind(agent_id)
     .fetch_optional(db)
-    .await
-    .ok()
-    .flatten();
+    .await?;
 
     let build_id = match existing_build_id {
         Some(id) => id,
@@ -286,22 +285,26 @@ pub(crate) async fn ensure_deployment_tracked(
                 Ok(id) => id,
                 Err(e) => {
                     tracing::error!(%e, %agent_id, "failed to synthesize agent_builds row for deployment tracking");
-                    return;
+                    return Err(e);
                 }
             }
         }
     };
 
-    let _ = sqlx::query(
-        "INSERT INTO agent_deployments (agent_id, build_id, owner_id, status, k8s_deployment_name)
-         VALUES ($1, $2, $3, 'running', $4)",
+    let ports: Vec<i32> = ports.iter().map(|&port| i32::from(port)).collect();
+    sqlx::query(
+        "INSERT INTO agent_deployments (agent_id, build_id, owner_id, status, k8s_deployment_name, spec_ports, spec_image)
+         VALUES ($1, $2, $3, 'running', $4, $5, $6)",
     )
     .bind(agent_id)
     .bind(build_id)
     .bind(owner_id)
     .bind(agent_id.to_string())
+    .bind(&ports)
+    .bind(image)
     .execute(db)
-    .await;
+    .await?;
+    Ok(())
 }
 
 /// How long a card fetch waits for a freshly deployed agent to become reachable. A bulk

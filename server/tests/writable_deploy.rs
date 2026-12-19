@@ -102,6 +102,104 @@ async fn deploy_persists_writable_so_restart_keeps_the_mount() {
 
 #[tokio::test]
 #[serial]
+async fn deploy_records_effective_ports_before_acknowledging() {
+    let server = common::TestServer::start().await;
+    let uid = init_admin(&server).await;
+    let agent = seed_agent(&server, uid, "explicit-recovery-port").await;
+    let response = deploy(
+        &server,
+        uid,
+        json!({"image":"nasiko/echo:1.0.0", "name":"explicit-recovery-port", "ports":[8080,9090]}),
+    )
+    .await;
+    let status = response.status();
+    let stored: Option<(Vec<i32>, Option<String>)> = sqlx::query_as(
+        "SELECT spec_ports, spec_image FROM agent_deployments WHERE agent_id=$1 ORDER BY created_at DESC LIMIT 1",
+    ).bind(agent).fetch_optional(&server.db).await.unwrap();
+    let specs = server.runtime.deployed_specs();
+    server.cleanup().await;
+    assert_eq!(status, reqwest::StatusCode::CREATED);
+    assert_eq!(specs.len(), 1);
+    assert_eq!(specs[0].ports, vec![8080, 9090]);
+    assert_eq!(
+        stored,
+        Some((vec![8080, 9090], Some(specs[0].image.clone()))),
+        "201 must include the exact durable endpoint inputs used by native restart and startup recovery"
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn deploy_reports_unconfirmed_tracking_after_runtime_acceptance() {
+    let server = common::TestServer::start().await;
+    let uid = init_admin(&server).await;
+    seed_agent(&server, uid, "port-tracking-refusal").await;
+    sqlx::raw_sql("CREATE FUNCTION refuse_deployment_tracking() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic tracking refusal'; END; $$; CREATE TRIGGER refuse_tracking BEFORE INSERT ON agent_deployments FOR EACH ROW EXECUTE FUNCTION refuse_deployment_tracking();")
+        .execute(&server.db).await.unwrap();
+    let response = deploy(
+        &server,
+        uid,
+        json!({"image":"nasiko/echo:1.0.0", "name":"port-tracking-refusal", "ports":[8080]}),
+    )
+    .await;
+    let status = response.status();
+    let body: Value = response.json().await.unwrap();
+    let deployed = server.runtime.deployed_specs().len();
+    server.cleanup().await;
+    assert_eq!(
+        deployed, 1,
+        "A tracking refusal cannot claim that no workload was deployed"
+    );
+    assert_eq!(status, reqwest::StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["error"], "deployment_tracking_persistence_unconfirmed");
+    assert_eq!(body["reconciliation_required"], true);
+}
+
+#[tokio::test]
+#[serial]
+async fn stopped_agent_restart_retains_explicit_ports_across_two_cycles() {
+    let server = common::TestServer::start().await;
+    let uid = init_admin(&server).await;
+    let agent = seed_agent(&server, uid, "repeat-recovery-port").await;
+    let response = deploy(
+        &server,
+        uid,
+        json!({"image":"nasiko/echo:1.0.0", "name":"repeat-recovery-port", "ports":[8080,9090]}),
+    )
+    .await;
+    assert_eq!(response.status(), reqwest::StatusCode::CREATED);
+    for _ in 0..2 {
+        let stop = common::as_superuser(
+            server
+                .client
+                .post(server.url(&format!("/api/containers/{agent}/stop"))),
+            &uid.to_string(),
+            "admin",
+        )
+        .send()
+        .await
+        .unwrap();
+        assert_eq!(stop.status(), reqwest::StatusCode::OK);
+        let restart = common::as_superuser(
+            server
+                .client
+                .post(server.url(&format!("/api/containers/{agent}/restart"))),
+            &uid.to_string(),
+            "admin",
+        )
+        .send()
+        .await
+        .unwrap();
+        assert_eq!(restart.status(), reqwest::StatusCode::OK);
+        let specs = server.runtime.deployed_specs();
+        assert_eq!(specs.last().unwrap().ports, vec![8080, 9090]);
+    }
+    assert_eq!(server.runtime.deployed_specs().len(), 3);
+    server.cleanup().await;
+}
+
+#[tokio::test]
+#[serial]
 async fn deploy_refuses_success_when_catalog_write_fails() {
     let server = common::TestServer::start().await;
     let uid = init_admin(&server).await;

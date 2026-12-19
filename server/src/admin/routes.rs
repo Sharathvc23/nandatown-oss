@@ -340,16 +340,29 @@ async fn deploy(
                     endpoint.clone(),
                 ));
 
-                tokio::spawn(async move {
-                    // A first-time deploy-by-image has no agent_builds row (no
-                    // server-side build job ran) — ensure_deployment_tracked
-                    // synthesizes one so the crash-loop guardian (EE) still sees
-                    // this deployment (docs/CRASH_GUARDIAN_REPORT.md §5.1/§5.3).
-                    crate::agents::utils::ensure_deployment_tracked(
-                        &db, agent_id, owner_id, &image,
+                // Recovery reads this row, including its exact ports. The
+                // schema default is not the effective port of this workload.
+                // Wait for tracking before acknowledging the accepted deploy.
+                if let Err(e) = crate::agents::utils::ensure_deployment_tracked(
+                    &db,
+                    agent_id,
+                    owner_id,
+                    &image,
+                    &spec.ports,
+                )
+                .await
+                {
+                    tracing::error!(%e, %agent_id, "deploy: runtime accepted but deployment tracking is unconfirmed");
+                    return (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        Json(serde_json::json!({
+                            "error": "deployment_tracking_persistence_unconfirmed",
+                            "reconciliation_required": true,
+                            "agent_id": agent_id,
+                        })),
                     )
-                    .await;
-                });
+                        .into_response();
+                }
             }
             (StatusCode::CREATED, Json(status)).into_response()
         }
